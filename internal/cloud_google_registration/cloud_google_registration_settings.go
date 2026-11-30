@@ -3,6 +3,7 @@ package cloudgoogleregistration
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/crowdstrike/gofalcon/falcon"
 	"github.com/crowdstrike/gofalcon/falcon/client"
@@ -98,7 +99,7 @@ type agentlessScanningSettingsModel struct {
 	NetworkConfigurationType types.String `tfsdk:"network_configuration_type"`
 	CustomNetwork            types.Object `tfsdk:"custom_network"`
 	Infra                    types.Map    `tfsdk:"infra"`
-	DSPMSettings             types.Object `tfsdk:"dspm_settings"`
+	DSPMServicePermissions   types.Map    `tfsdk:"dspm_service_permissions"`
 }
 
 func (d *agentlessScanningSettingsModel) AttributeTypes() map[string]attr.Type {
@@ -111,7 +112,7 @@ func (d *agentlessScanningSettingsModel) AttributeTypes() map[string]attr.Type {
 		"network_configuration_type": types.StringType,
 		"custom_network":             types.ObjectType{AttrTypes: (&networkConfigModel{}).AttributeTypes()},
 		"infra":                      types.MapType{ElemType: types.ObjectType{AttrTypes: (&infraProjectModel{}).AttributeTypes()}},
-		"dspm_settings":              types.ObjectType{AttrTypes: (&dspmSettingsModel{}).AttributeTypes()},
+		"dspm_service_permissions":   types.MapType{ElemType: types.BoolType},
 	}
 }
 
@@ -123,30 +124,8 @@ func (d *agentlessScanningSettingsModel) FromObject(ctx context.Context, obj typ
 	return obj.As(ctx, d, basetypes.ObjectAsOptions{})
 }
 
-// DSPM-only settings: sent in dspm_settings, never in vulnerability_scanning_settings.
-type dspmSettingsModel struct {
-	GCSAccess      types.Bool `tfsdk:"gcs_access"`
-	BigQueryAccess types.Bool `tfsdk:"bigquery_access"`
-	CloudSQLAccess types.Bool `tfsdk:"cloudsql_access"`
-	DiskAccess     types.Bool `tfsdk:"disk_access"`
-}
-
-func (d *dspmSettingsModel) AttributeTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"gcs_access":      types.BoolType,
-		"bigquery_access": types.BoolType,
-		"cloudsql_access": types.BoolType,
-		"disk_access":     types.BoolType,
-	}
-}
-
-func (d *dspmSettingsModel) ToObject(ctx context.Context) (types.Object, diag.Diagnostics) {
-	return types.ObjectValueFrom(ctx, d.AttributeTypes(), d)
-}
-
-func (d *dspmSettingsModel) FromObject(ctx context.Context, obj types.Object) diag.Diagnostics {
-	return obj.As(ctx, d, basetypes.ObjectAsOptions{})
-}
+// dspmServices are the service keys accepted in dspm_service_permissions. Keep in sync with cloud registration.
+var dspmServices = []string{"gcs", "bigquery", "cloudsql", "disk"}
 
 type infraProjectModel struct {
 	ScannerSAEmail              types.String `tfsdk:"scanner_sa_email"`
@@ -366,29 +345,17 @@ func (r *cloudGoogleRegistrationSettingsResource) Schema(
 							},
 						},
 					},
-					"dspm_settings": schema.SingleNestedAttribute{
+					"dspm_service_permissions": schema.MapAttribute{
 						Optional:    true,
-						Description: "DSPM-only settings. Requires DSPM to be enabled on the registration. At least one attribute must be set.",
-						Validators: []validator.Object{
-							validators.AtLeastOneNonEmptyAttribute("gcs_access", "bigquery_access", "cloudsql_access", "disk_access"),
-						},
-						Attributes: map[string]schema.Attribute{
-							"gcs_access": schema.BoolAttribute{
-								Optional:    true,
-								Description: "Whether permissions for DSPM GCS bucket scanning are applied.",
-							},
-							"bigquery_access": schema.BoolAttribute{
-								Optional:    true,
-								Description: "Whether permissions for DSPM BigQuery dataset scanning are applied.",
-							},
-							"cloudsql_access": schema.BoolAttribute{
-								Optional:    true,
-								Description: "Whether permissions for DSPM Cloud SQL instance scanning are applied.",
-							},
-							"disk_access": schema.BoolAttribute{
-								Optional:    true,
-								Description: "Whether permissions for DSPM VM disk scanning are applied.",
-							},
+						ElementType: types.BoolType,
+						Description: fmt.Sprintf(
+							"Whether the deployment has permissions for each DSPM service, keyed by service. Sent for DSPM only, which must be enabled on the registration. Supported services: %s.",
+							strings.Join(dspmServices, ", "),
+						),
+						Validators: []validator.Map{
+							mapvalidator.SizeAtLeast(1),
+							mapvalidator.NoNullValues(),
+							mapvalidator.KeysAre(stringvalidator.OneOf(dspmServices...)),
 						},
 					},
 				},
@@ -532,9 +499,9 @@ func (m *cloudGoogleRegistrationSettingsModel) wrapAgentlessScanningSettings(
 		settings.Infra = types.MapNull(types.ObjectType{AttrTypes: (&infraProjectModel{}).AttributeTypes()})
 	}
 
-	dspmObj, d := flattenDSPMSettings(ctx, dspmSettings)
+	dspmObj, d := flattenDSPMServicePermissions(ctx, dspmSettings)
 	diags.Append(d...)
-	settings.DSPMSettings = dspmObj
+	settings.DSPMServicePermissions = dspmObj
 
 	settingsObj, d := settings.ToObject(ctx)
 	diags.Append(d...)
@@ -543,30 +510,16 @@ func (m *cloudGoogleRegistrationSettingsModel) wrapAgentlessScanningSettings(
 	return diags
 }
 
-// flattenDSPMSettings returns null when the backend holds none of the DSPM-only values,
-// so a config without dspm_settings shows no drift.
-func flattenDSPMSettings(
+// flattenDSPMServicePermissions returns null when the backend holds no service permissions,
+// so a config without dspm_service_permissions shows no drift.
+func flattenDSPMServicePermissions(
 	ctx context.Context,
 	dspmSettings *models.GcpAgentlessScanningSettings,
-) (types.Object, diag.Diagnostics) {
-	null := types.ObjectNull((&dspmSettingsModel{}).AttributeTypes())
-	if dspmSettings == nil || dspmSettings.UserInputs == nil {
-		return null, nil
+) (types.Map, diag.Diagnostics) {
+	if dspmSettings == nil || dspmSettings.UserInputs == nil || len(dspmSettings.UserInputs.DspmServicePermissions) == 0 {
+		return types.MapNull(types.BoolType), nil
 	}
-
-	ui := dspmSettings.UserInputs
-	if ui.GcsAccess == nil && ui.BigqueryAccess == nil && ui.CloudsqlAccess == nil && ui.DiskAccess == nil {
-		return null, nil
-	}
-
-	dspm := dspmSettingsModel{
-		GCSAccess:      types.BoolPointerValue(ui.GcsAccess),
-		BigQueryAccess: types.BoolPointerValue(ui.BigqueryAccess),
-		CloudSQLAccess: types.BoolPointerValue(ui.CloudsqlAccess),
-		DiskAccess:     types.BoolPointerValue(ui.DiskAccess),
-	}
-
-	return dspm.ToObject(ctx)
+	return types.MapValueFrom(ctx, types.BoolType, dspmSettings.UserInputs.DspmServicePermissions)
 }
 
 func (r *cloudGoogleRegistrationSettingsResource) Create(
@@ -585,7 +538,7 @@ func (r *cloudGoogleRegistrationSettingsResource) Create(
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(validateDSPMSettingsFeature(&data, current)...)
+	resp.Diagnostics.Append(validateDSPMServicePermissionsFeature(ctx, &data, current)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -682,7 +635,7 @@ func (r *cloudGoogleRegistrationSettingsResource) Update(
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(validateDSPMSettingsFeature(&data, current)...)
+	resp.Diagnostics.Append(validateDSPMServicePermissionsFeature(ctx, &data, current)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -887,8 +840,9 @@ func (r *cloudGoogleRegistrationSettingsResource) isIOAEnabled(
 	return false
 }
 
-// validateDSPMSettingsFeature rejects dspm_settings on a registration without DSPM, where the backend drops them.
-func validateDSPMSettingsFeature(
+// validateDSPMServicePermissionsFeature rejects dspm_service_permissions on a registration without DSPM, where the backend drops them.
+func validateDSPMServicePermissionsFeature(
+	ctx context.Context,
 	data *cloudGoogleRegistrationSettingsModel,
 	registration *models.DtoGCPRegistration,
 ) diag.Diagnostics {
@@ -897,16 +851,17 @@ func validateDSPMSettingsFeature(
 		return diags
 	}
 
-	dspm, ok := data.AgentlessScanningSettings.Attributes()["dspm_settings"]
-	if !ok || dspm.IsNull() || isFeatureEnabled(registration, featureDSPM) {
+	var settings agentlessScanningSettingsModel
+	diags.Append(settings.FromObject(ctx, data.AgentlessScanningSettings)...)
+	if diags.HasError() || settings.DSPMServicePermissions.IsNull() || isFeatureEnabled(registration, featureDSPM) {
 		return diags
 	}
 
 	diags.AddAttributeError(
-		path.Root("agentless_scanning_settings").AtName("dspm_settings"),
+		path.Root("agentless_scanning_settings").AtName("dspm_service_permissions"),
 		"DSPM Not Enabled",
 		fmt.Sprintf(
-			"dspm_settings requires DSPM to be enabled for registration %s. Enable dspm in the cloud_google_registration resource or remove dspm_settings.",
+			"dspm_service_permissions requires DSPM to be enabled for registration %s. Enable dspm in the cloud_google_registration resource or remove dspm_service_permissions.",
 			data.RegistrationID.ValueString(),
 		),
 	)
@@ -1138,25 +1093,19 @@ func marshalAgentlessScanningSettings(
 	updateReq.VulnerabilityScanningSettings = agentlessSettings
 
 	dspmUserInputs := *userInputs
-	if !settings.DSPMSettings.IsNull() && !settings.DSPMSettings.IsUnknown() {
-		var dspm dspmSettingsModel
-		diags.Append(dspm.FromObject(ctx, settings.DSPMSettings)...)
+	if utils.IsKnown(settings.DSPMServicePermissions) {
+		var permissions map[string]bool
+		diags.Append(settings.DSPMServicePermissions.ElementsAs(ctx, &permissions, false)...)
 		if diags.HasError() {
 			return diags
 		}
-
-		dspmUserInputs.GcsAccess = dspm.GCSAccess.ValueBoolPointer()
-		dspmUserInputs.BigqueryAccess = dspm.BigQueryAccess.ValueBoolPointer()
-		dspmUserInputs.CloudsqlAccess = dspm.CloudSQLAccess.ValueBoolPointer()
-		dspmUserInputs.DiskAccess = dspm.DiskAccess.ValueBoolPointer()
+		dspmUserInputs.DspmServicePermissions = permissions
 	}
 
-	updateReq.DspmSettings = &models.GcpAgentlessScanningSettings{
-		WifPrincipal:      agentlessSettings.WifPrincipal,
-		DeploymentVersion: agentlessSettings.DeploymentVersion,
-		UserInputs:        &dspmUserInputs,
-		Infra:             infraMap,
-	}
+	// Shallow copies: the DSPM request shares everything with the vulnerability scanning one except its user inputs.
+	dspmSettings := *agentlessSettings
+	dspmSettings.UserInputs = &dspmUserInputs
+	updateReq.DspmSettings = &dspmSettings
 
 	return diags
 }

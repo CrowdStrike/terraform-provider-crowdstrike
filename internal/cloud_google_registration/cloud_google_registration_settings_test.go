@@ -184,7 +184,7 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanning(t *testing.
 	})
 }
 
-func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings(t *testing.T) {
+func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMServicePermissions(t *testing.T) {
 	rName := sdkacctest.RandomWithPrefix(acctest.ResourcePrefix)
 	projectID := generateGoogleCloudProjectID()
 	infraProjectID := generateGoogleCloudProjectID()
@@ -192,7 +192,7 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings
 	wifProjectNumber := generateGoogleCloudProjectNumber()
 
 	settingsResourceName := "crowdstrike_cloud_google_registration_settings.test"
-	dspmSettingsPath := tfjsonpath.New("agentless_scanning_settings").AtMapKey("dspm_settings")
+	dspmSettingsPath := tfjsonpath.New("agentless_scanning_settings").AtMapKey("dspm_service_permissions")
 
 	registrationConfig := cloudGoogleRegistrationConfigWithDSPM(rName, projectID, infraProjectID, wifProjectID, wifProjectNumber)
 
@@ -204,11 +204,24 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings
 			{
 				Config: acctest.ConfigCompose(
 					registrationConfig,
-					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, `
-    dspm_settings = {}
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {}
 `),
 				),
-				ExpectError: regexp.MustCompile(`Empty Object`),
+				ExpectError: regexp.MustCompile(`map must contain at least 1 elements`),
+			},
+			{
+				Config: acctest.ConfigCompose(
+					registrationConfig,
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {
+      gcs = true
+      s3  = true
+    }
+`),
+				),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`value must be one of`),
 			},
 			{
 				Config: acctest.ConfigCompose(
@@ -222,54 +235,51 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings
 			{
 				Config: acctest.ConfigCompose(
 					registrationConfig,
-					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, `
-    dspm_settings = {
-      gcs_access      = false
-      bigquery_access = true
-      cloudsql_access = true
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {
+      gcs      = false
+      bigquery = true
+      cloudsql = true
     }
 `),
 				),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath, knownvalue.ObjectExact(map[string]knownvalue.Check{
-						"gcs_access":      knownvalue.Bool(false),
-						"bigquery_access": knownvalue.Bool(true),
-						"cloudsql_access": knownvalue.Bool(true),
-						"disk_access":     knownvalue.Null(),
+					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath, knownvalue.MapExact(map[string]knownvalue.Check{
+						"gcs":      knownvalue.Bool(false),
+						"bigquery": knownvalue.Bool(true),
+						"cloudsql": knownvalue.Bool(true),
 					})),
 				},
 			},
 			{
 				Config: acctest.ConfigCompose(
 					registrationConfig,
-					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, `
-    dspm_settings = {
-      gcs_access      = true
-      bigquery_access = true
-      cloudsql_access = true
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {
+      gcs      = true
+      bigquery = true
+      cloudsql = true
     }
 `),
 				),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath.AtMapKey("gcs_access"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath.AtMapKey("gcs"), knownvalue.Bool(true)),
 				},
 			},
 			{
 				Config: acctest.ConfigCompose(
 					registrationConfig,
-					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, `
-    dspm_settings = {
-      gcs_access      = true
-      bigquery_access = true
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {
+      gcs      = true
+      bigquery = true
     }
 `),
 				),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath, knownvalue.ObjectExact(map[string]knownvalue.Check{
-						"gcs_access":      knownvalue.Bool(true),
-						"bigquery_access": knownvalue.Bool(true),
-						"cloudsql_access": knownvalue.Null(),
-						"disk_access":     knownvalue.Null(),
+					statecheck.ExpectKnownValue(settingsResourceName, dspmSettingsPath, knownvalue.MapExact(map[string]knownvalue.Check{
+						"gcs":      knownvalue.Bool(true),
+						"bigquery": knownvalue.Bool(true),
 					})),
 				},
 			},
@@ -286,7 +296,7 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings
 	})
 }
 
-func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettingsWithoutDSPM(t *testing.T) {
+func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMServicePermissionsWithoutDSPM(t *testing.T) {
 	rName := sdkacctest.RandomWithPrefix(acctest.ResourcePrefix)
 	projectID := generateGoogleCloudProjectID()
 	infraProjectID := generateGoogleCloudProjectID()
@@ -300,13 +310,13 @@ func TestAccCloudGoogleRegistrationSettingsResourceAgentlessScanningDSPMSettings
 			{
 				Config: acctest.ConfigCompose(
 					testAccCloudGoogleRegistrationConfig_vulnerabilityScanning(rName, projectID, infraProjectID, wifProjectID, wifProjectNumber, true),
-					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, `
-    dspm_settings = {
-      gcs_access = false
+					testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, `
+    dspm_service_permissions = {
+      gcs = false
     }
 `),
 				),
-				ExpectError: regexp.MustCompile(`dspm_settings requires DSPM to be enabled`),
+				ExpectError: regexp.MustCompile(`dspm_service_permissions requires DSPM to be enabled`),
 			},
 		},
 	})
@@ -583,7 +593,7 @@ resource "crowdstrike_cloud_google_registration_settings" "test" {
 `, projectID)
 }
 
-func testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMSettings(projectID, dspmSettings string) string {
+func testAccCloudGoogleRegistrationSettingsConfig_agentlessScanningWithDSPMServicePermissions(projectID, dspmSettings string) string {
 	return fmt.Sprintf(`
 resource "crowdstrike_cloud_google_registration_settings" "test" {
   registration_id = crowdstrike_cloud_google_registration.test.id

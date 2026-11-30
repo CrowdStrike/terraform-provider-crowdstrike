@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/crowdstrike/gofalcon/falcon/models"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -14,7 +15,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func testAgentlessScanningSettingsObject(t *testing.T, dspm types.Object) types.Object {
+func testDSPMServicePermissions(t *testing.T, permissions map[string]bool) types.Map {
+	t.Helper()
+	m, diags := types.MapValueFrom(context.Background(), types.BoolType, permissions)
+	if diags.HasError() {
+		t.Fatalf("building dspm_service_permissions: %v", diags)
+	}
+	return m
+}
+
+func testAgentlessScanningSettingsObject(t *testing.T, dspm types.Map) types.Object {
 	t.Helper()
 	ctx := context.Background()
 
@@ -32,7 +42,7 @@ func testAgentlessScanningSettingsObject(t *testing.T, dspm types.Object) types.
 		NetworkConfigurationType: types.StringValue("managed"),
 		CustomNetwork:            types.ObjectNull((&networkConfigModel{}).AttributeTypes()),
 		Infra:                    types.MapNull(types.ObjectType{AttrTypes: (&infraProjectModel{}).AttributeTypes()}),
-		DSPMSettings:             dspm,
+		DSPMServicePermissions:   dspm,
 	}
 
 	obj, diags := settings.ToObject(ctx)
@@ -43,7 +53,7 @@ func testAgentlessScanningSettingsObject(t *testing.T, dspm types.Object) types.
 	return obj
 }
 
-func readDSPMSettings(t *testing.T, dspmSettings *models.GcpAgentlessScanningSettings) types.Object {
+func readDSPMServicePermissions(t *testing.T, dspmSettings *models.GcpAgentlessScanningSettings) types.Map {
 	t.Helper()
 	ctx := context.Background()
 
@@ -59,25 +69,17 @@ func readDSPMSettings(t *testing.T, dspmSettings *models.GcpAgentlessScanningSet
 		t.Fatalf("reading settings object: %v", diags)
 	}
 
-	return settings.DSPMSettings
+	return settings.DSPMServicePermissions
 }
 
-func TestMarshalAgentlessScanningSettingsDSPMSettings(t *testing.T) {
+func TestMarshalAgentlessScanningSettingsDSPMServicePermissions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	dspm, diags := (&dspmSettingsModel{
-		GCSAccess:      types.BoolValue(false),
-		BigQueryAccess: types.BoolValue(true),
-		CloudSQLAccess: types.BoolNull(),
-		DiskAccess:     types.BoolValue(true),
-	}).ToObject(ctx)
-	if diags.HasError() {
-		t.Fatalf("building dspm_settings: %v", diags)
-	}
+	dspm := testDSPMServicePermissions(t, map[string]bool{"gcs": false, "bigquery": true, "disk": true})
 
 	req := &models.DtoUpdateGCPRegistrationRequest{}
-	diags = marshalAgentlessScanningSettings(ctx, testAgentlessScanningSettingsObject(t, dspm), req)
+	diags := marshalAgentlessScanningSettings(ctx, testAgentlessScanningSettingsObject(t, dspm), req)
 	if diags.HasError() {
 		t.Fatalf("marshalAgentlessScanningSettings: %v", diags)
 	}
@@ -86,38 +88,35 @@ func TestMarshalAgentlessScanningSettingsDSPMSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"gcs_access":false`, `"bigquery_access":true`, `"disk_access":true`, `"regions":["us-central1"]`} {
+	for _, want := range []string{`"dspm_service_permissions":{"bigquery":true,"disk":true,"gcs":false}`, `"regions":["us-central1"]`} {
 		if !strings.Contains(string(dspmJSON), want) {
 			t.Errorf("dspm user inputs missing %s: %s", want, dspmJSON)
 		}
-	}
-	if strings.Contains(string(dspmJSON), "cloudsql_access") {
-		t.Errorf("dspm user inputs carry unset cloudsql_access: %s", dspmJSON)
 	}
 
 	vulnJSON, err := json.Marshal(req.VulnerabilityScanningSettings.UserInputs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(vulnJSON), "_access") {
-		t.Errorf("vulnerability scanning user inputs carry access values: %s", vulnJSON)
+	if strings.Contains(string(vulnJSON), "dspm_service_permissions") {
+		t.Errorf("vulnerability scanning user inputs carry service permissions: %s", vulnJSON)
 	}
 	if !strings.Contains(string(vulnJSON), `"regions":["us-central1"]`) {
 		t.Errorf("vulnerability scanning user inputs missing shared fields: %s", vulnJSON)
 	}
 
-	got := readDSPMSettings(t, req.DspmSettings)
+	got := readDSPMServicePermissions(t, req.DspmSettings)
 	if !got.Equal(dspm) {
-		t.Errorf("dspm_settings round trip: got %v, want %v", got, dspm)
+		t.Errorf("dspm_service_permissions round trip: got %v, want %v", got, dspm)
 	}
 }
 
-func TestMarshalAgentlessScanningSettingsWithoutDSPMSettings(t *testing.T) {
+func TestMarshalAgentlessScanningSettingsWithoutDSPMServicePermissions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
 	req := &models.DtoUpdateGCPRegistrationRequest{}
-	diags := marshalAgentlessScanningSettings(ctx, testAgentlessScanningSettingsObject(t, types.ObjectNull((&dspmSettingsModel{}).AttributeTypes())), req)
+	diags := marshalAgentlessScanningSettings(ctx, testAgentlessScanningSettingsObject(t, types.MapNull(types.BoolType)), req)
 	if diags.HasError() {
 		t.Fatalf("marshalAgentlessScanningSettings: %v", diags)
 	}
@@ -126,30 +125,31 @@ func TestMarshalAgentlessScanningSettingsWithoutDSPMSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(dspmJSON), "_access") {
-		t.Errorf("dspm user inputs carry access values: %s", dspmJSON)
+	if strings.Contains(string(dspmJSON), "dspm_service_permissions") {
+		t.Errorf("dspm user inputs carry service permissions: %s", dspmJSON)
 	}
 
-	got := readDSPMSettings(t, req.DspmSettings)
+	got := readDSPMServicePermissions(t, req.DspmSettings)
 	if !got.IsNull() {
-		t.Errorf("expected null dspm_settings, got %v", got)
+		t.Errorf("expected null dspm_service_permissions, got %v", got)
 	}
 }
 
-func TestFlattenDSPMSettingsNull(t *testing.T) {
+func TestFlattenDSPMServicePermissionsNull(t *testing.T) {
 	t.Parallel()
 
 	for name, settings := range map[string]*models.GcpAgentlessScanningSettings{
 		"no settings":    nil,
 		"no user inputs": {},
 		"no values":      {UserInputs: &models.GcpAgentlessScanningUserInputs{Regions: []string{"us-central1"}}},
+		"empty map":      {UserInputs: &models.GcpAgentlessScanningUserInputs{DspmServicePermissions: map[string]bool{}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			got, diags := flattenDSPMSettings(context.Background(), settings)
+			got, diags := flattenDSPMServicePermissions(context.Background(), settings)
 			if diags.HasError() {
-				t.Fatalf("flattenDSPMSettings: %v", diags)
+				t.Fatalf("flattenDSPMServicePermissions: %v", diags)
 			}
 			if !got.IsNull() {
 				t.Errorf("expected null, got %v", got)
@@ -158,46 +158,27 @@ func TestFlattenDSPMSettingsNull(t *testing.T) {
 	}
 }
 
-func TestFlattenDSPMSettingsPartial(t *testing.T) {
+func TestFlattenDSPMServicePermissionsPartial(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 
-	gcsAccess := false
-	got, diags := flattenDSPMSettings(ctx, &models.GcpAgentlessScanningSettings{
-		UserInputs: &models.GcpAgentlessScanningUserInputs{GcsAccess: &gcsAccess},
+	got, diags := flattenDSPMServicePermissions(context.Background(), &models.GcpAgentlessScanningSettings{
+		UserInputs: &models.GcpAgentlessScanningUserInputs{DspmServicePermissions: map[string]bool{"gcs": false}},
 	})
 	if diags.HasError() {
-		t.Fatalf("flattenDSPMSettings: %v", diags)
+		t.Fatalf("flattenDSPMServicePermissions: %v", diags)
 	}
 
-	want, diags := (&dspmSettingsModel{
-		GCSAccess:      types.BoolValue(false),
-		BigQueryAccess: types.BoolNull(),
-		CloudSQLAccess: types.BoolNull(),
-		DiskAccess:     types.BoolNull(),
-	}).ToObject(ctx)
-	if diags.HasError() {
-		t.Fatalf("building expected object: %v", diags)
-	}
+	want := testDSPMServicePermissions(t, map[string]bool{"gcs": false})
 	if !got.Equal(want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
-func TestValidateDSPMSettingsFeature(t *testing.T) {
+func TestValidateDSPMServicePermissionsFeature(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 
-	dspm, diags := (&dspmSettingsModel{
-		GCSAccess:      types.BoolValue(false),
-		BigQueryAccess: types.BoolNull(),
-		CloudSQLAccess: types.BoolNull(),
-		DiskAccess:     types.BoolNull(),
-	}).ToObject(ctx)
-	if diags.HasError() {
-		t.Fatalf("building dspm_settings: %v", diags)
-	}
-	nullDSPM := types.ObjectNull((&dspmSettingsModel{}).AttributeTypes())
+	dspm := testDSPMServicePermissions(t, map[string]bool{"gcs": false})
+	nullDSPM := types.MapNull(types.BoolType)
 
 	cspm := "cspm"
 	registration := func(features ...string) *models.DtoGCPRegistration {
@@ -205,13 +186,13 @@ func TestValidateDSPMSettingsFeature(t *testing.T) {
 	}
 
 	for name, tc := range map[string]struct {
-		dspm         types.Object
+		dspm         types.Map
 		registration *models.DtoGCPRegistration
 		wantErr      bool
 	}{
 		"vulnerability scanning only": {dspm: dspm, registration: registration(featureVulnerabilityScanning), wantErr: true},
 		"dspm enabled":                {dspm: dspm, registration: registration(featureDSPM)},
-		"no dspm_settings":            {dspm: nullDSPM, registration: registration(featureVulnerabilityScanning)},
+		"no dspm_service_permissions": {dspm: nullDSPM, registration: registration(featureVulnerabilityScanning)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -220,54 +201,63 @@ func TestValidateDSPMSettingsFeature(t *testing.T) {
 				RegistrationID:            types.StringValue("reg-1"),
 				AgentlessScanningSettings: testAgentlessScanningSettingsObject(t, tc.dspm),
 			}
-			diags := validateDSPMSettingsFeature(&data, tc.registration)
+			diags := validateDSPMServicePermissionsFeature(context.Background(), &data, tc.registration)
 			if diags.HasError() != tc.wantErr {
 				t.Fatalf("HasError() = %v, want %v: %v", diags.HasError(), tc.wantErr, diags)
 			}
-			if tc.wantErr && !strings.Contains(diags[0].Detail(), "dspm_settings requires DSPM to be enabled") {
+			if tc.wantErr && !strings.Contains(diags[0].Detail(), "dspm_service_permissions requires DSPM to be enabled") {
 				t.Errorf("unexpected detail: %s", diags[0].Detail())
 			}
 		})
 	}
 }
 
-func TestDSPMSettingsSchemaRejectsEmptyObject(t *testing.T) {
+func TestDSPMServicePermissionsSchemaValidators(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
 	var schemaResp resource.SchemaResponse
 	(&cloudGoogleRegistrationSettingsResource{}).Schema(ctx, resource.SchemaRequest{}, &schemaResp)
-	agentless := schemaResp.Schema.Attributes["agentless_scanning_settings"].(schema.SingleNestedAttribute)
-	dspmAttr := agentless.Attributes["dspm_settings"].(schema.SingleNestedAttribute)
+	agentless, ok := schemaResp.Schema.Attributes["agentless_scanning_settings"].(schema.SingleNestedAttribute)
+	if !ok {
+		t.Fatalf("agentless_scanning_settings is not a SingleNestedAttribute")
+	}
+	dspmAttr, ok := agentless.Attributes["dspm_service_permissions"].(schema.MapAttribute)
+	if !ok {
+		t.Fatalf("dspm_service_permissions is not a MapAttribute")
+	}
 
-	validate := func(m dspmSettingsModel) bool {
-		obj, diags := m.ToObject(ctx)
-		if diags.HasError() {
-			t.Fatalf("building dspm_settings: %v", diags)
-		}
-		var resp validator.ObjectResponse
+	validate := func(value types.Map) bool {
+		var resp validator.MapResponse
 		for _, v := range dspmAttr.Validators {
-			v.ValidateObject(ctx, validator.ObjectRequest{
-				Path:        path.Root("agentless_scanning_settings").AtName("dspm_settings"),
-				ConfigValue: obj,
+			v.ValidateMap(ctx, validator.MapRequest{
+				Path:        path.Root("agentless_scanning_settings").AtName("dspm_service_permissions"),
+				ConfigValue: value,
 			}, &resp)
 		}
 		return resp.Diagnostics.HasError()
 	}
 
-	empty := dspmSettingsModel{
-		GCSAccess:      types.BoolNull(),
-		BigQueryAccess: types.BoolNull(),
-		CloudSQLAccess: types.BoolNull(),
-		DiskAccess:     types.BoolNull(),
-	}
-	if !validate(empty) {
-		t.Error("expected an error for dspm_settings = {}")
+	nullValue, diags := types.MapValue(types.BoolType, map[string]attr.Value{"gcs": types.BoolNull()})
+	if diags.HasError() {
+		t.Fatalf("building map with a null value: %v", diags)
 	}
 
-	oneFalse := empty
-	oneFalse.DiskAccess = types.BoolValue(false)
-	if validate(oneFalse) {
-		t.Error("expected no error with disk_access = false")
+	for name, tc := range map[string]struct {
+		value   types.Map
+		wantErr bool
+	}{
+		"every supported service": {value: testDSPMServicePermissions(t, map[string]bool{"gcs": true, "bigquery": false, "cloudsql": true, "disk": false})},
+		"one service false":       {value: testDSPMServicePermissions(t, map[string]bool{"disk": false})},
+		"empty map":               {value: testDSPMServicePermissions(t, map[string]bool{}), wantErr: true},
+		"unsupported service":     {value: testDSPMServicePermissions(t, map[string]bool{"gcs": true, "s3": true}), wantErr: true},
+		"null value":              {value: nullValue, wantErr: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := validate(tc.value); got != tc.wantErr {
+				t.Errorf("HasError() = %v, want %v", got, tc.wantErr)
+			}
+		})
 	}
 }
