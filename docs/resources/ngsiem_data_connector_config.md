@@ -94,13 +94,11 @@ resource "crowdstrike_ngsiem_data_connector_config" "okta" {
   connector_id = data.crowdstrike_ngsiem_data_connector.okta.id
   name         = "example-okta-system-log"
 
-  # Per-connector parameters, encoded as JSON. The exact shape is validated
-  # server-side per connector. For Okta OAuth2 the only field is the org
-  # hostname (no scheme) under path.domain.
+  # Pass connector fields flat. This resource wraps them in a top-level
+  # "path" object before calling the API, which is the shape Falcon stores.
+  # For Okta OAuth2 the only field is the org hostname, with no scheme.
   params = jsonencode({
-    path = {
-      domain = var.okta_domain
-    }
+    domain = var.okta_domain
   })
 
   # Credentials are a separate JSON blob. Falcon substitutes the literal

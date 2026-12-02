@@ -31,18 +31,18 @@ data "crowdstrike_ngsiem_data_connector" "okta" {
 }
 
 # Reusable connector config (see crowdstrike_ngsiem_data_connector_config).
-# The org hostname is params; client id and the private key are auth.
-# issuer, subject, and client_assertion stay as the literal placeholders
-# "{client_id}" and "{jwt_assertion}". private_key.contents is the
-# base64-encoded PEM, not the raw PEM text.
+# Pass domain flat in params; the resource adds the path wrapper. Client id
+# and the private key are auth. issuer, subject, and client_assertion stay
+# as the literal placeholders "{client_id}" and "{jwt_assertion}".
+# private_key.contents is the base64-encoded PEM, not the raw PEM text.
 resource "crowdstrike_ngsiem_data_connector_config" "okta" {
   connector_id = data.crowdstrike_ngsiem_data_connector.okta.id
   name         = "example-okta-system-log"
 
+  # Pass connector fields flat. The config resource wraps them in "path"
+  # before calling the API. domain is the org hostname, with no scheme.
   params = jsonencode({
-    path = {
-      domain = var.okta_domain
-    }
+    domain = var.okta_domain
   })
 
   auth = jsonencode({
