@@ -92,6 +92,7 @@ Required:
 Optional:
 
 - `custom_network` (Attributes) Custom (BYO) network configuration. Required when network_configuration_type is 'custom'. (see [below for nested schema](#nestedatt--agentless_scanning_settings--custom_network))
+- `dspm_service_permissions` (Map of Boolean) Whether the deployment has permissions for each DSPM service, keyed by service. Sent for DSPM only, which must be enabled on the registration. Supported services: gcs, bigquery, cloudsql, disk.
 - `host_project_id` (String) The GCP project hosting shared scanning infrastructure. When set, indicates cross-project mode.
 - `org_id` (String) The GCP organization ID. Required only for folder-scoped registrations.
 

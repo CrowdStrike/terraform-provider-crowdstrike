@@ -3,6 +3,7 @@ package cloudgoogleregistration
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/crowdstrike/gofalcon/falcon"
 	"github.com/crowdstrike/gofalcon/falcon/client"
@@ -98,6 +99,7 @@ type agentlessScanningSettingsModel struct {
 	NetworkConfigurationType types.String `tfsdk:"network_configuration_type"`
 	CustomNetwork            types.Object `tfsdk:"custom_network"`
 	Infra                    types.Map    `tfsdk:"infra"`
+	DSPMServicePermissions   types.Map    `tfsdk:"dspm_service_permissions"`
 }
 
 func (d *agentlessScanningSettingsModel) AttributeTypes() map[string]attr.Type {
@@ -110,6 +112,7 @@ func (d *agentlessScanningSettingsModel) AttributeTypes() map[string]attr.Type {
 		"network_configuration_type": types.StringType,
 		"custom_network":             types.ObjectType{AttrTypes: (&networkConfigModel{}).AttributeTypes()},
 		"infra":                      types.MapType{ElemType: types.ObjectType{AttrTypes: (&infraProjectModel{}).AttributeTypes()}},
+		"dspm_service_permissions":   types.MapType{ElemType: types.BoolType},
 	}
 }
 
@@ -120,6 +123,9 @@ func (d *agentlessScanningSettingsModel) ToObject(ctx context.Context) (types.Ob
 func (d *agentlessScanningSettingsModel) FromObject(ctx context.Context, obj types.Object) diag.Diagnostics {
 	return obj.As(ctx, d, basetypes.ObjectAsOptions{})
 }
+
+// dspmServices are the service keys accepted in dspm_service_permissions. Keep in sync with cloud registration.
+var dspmServices = []string{"gcs", "bigquery", "cloudsql", "disk"}
 
 type infraProjectModel struct {
 	ScannerSAEmail              types.String `tfsdk:"scanner_sa_email"`
@@ -339,6 +345,19 @@ func (r *cloudGoogleRegistrationSettingsResource) Schema(
 							},
 						},
 					},
+					"dspm_service_permissions": schema.MapAttribute{
+						Optional:    true,
+						ElementType: types.BoolType,
+						Description: fmt.Sprintf(
+							"Whether the deployment has permissions for each DSPM service, keyed by service. Sent for DSPM only, which must be enabled on the registration. Supported services: %s.",
+							strings.Join(dspmServices, ", "),
+						),
+						Validators: []validator.Map{
+							mapvalidator.SizeAtLeast(1),
+							mapvalidator.NoNullValues(),
+							mapvalidator.KeysAre(stringvalidator.OneOf(dspmServices...)),
+						},
+					},
 				},
 			},
 		},
@@ -385,7 +404,7 @@ func (m *cloudGoogleRegistrationSettingsModel) wrap(
 	if agentlessSettings == nil {
 		agentlessSettings = registration.VulnerabilityScanningSettings
 	}
-	d := m.wrapAgentlessScanningSettings(ctx, agentlessSettings)
+	d := m.wrapAgentlessScanningSettings(ctx, agentlessSettings, registration.DspmSettings)
 	diags.Append(d...)
 
 	return diags
@@ -393,9 +412,11 @@ func (m *cloudGoogleRegistrationSettingsModel) wrap(
 
 // Maps BE agentless settings to TF state.
 // Both dspm_settings and vulnerability_scanning_settings share the same infra — we read from whichever is set.
+// dspmSettings is the DSPM feature's own settings, the only source of the DSPM-only values.
 func (m *cloudGoogleRegistrationSettingsModel) wrapAgentlessScanningSettings(
 	ctx context.Context,
 	agentlessScanningSettings *models.GcpAgentlessScanningSettings,
+	dspmSettings *models.GcpAgentlessScanningSettings,
 ) diag.Diagnostics {
 	var diags diag.Diagnostics
 
@@ -478,11 +499,27 @@ func (m *cloudGoogleRegistrationSettingsModel) wrapAgentlessScanningSettings(
 		settings.Infra = types.MapNull(types.ObjectType{AttrTypes: (&infraProjectModel{}).AttributeTypes()})
 	}
 
+	dspmObj, d := flattenDSPMServicePermissions(ctx, dspmSettings)
+	diags.Append(d...)
+	settings.DSPMServicePermissions = dspmObj
+
 	settingsObj, d := settings.ToObject(ctx)
 	diags.Append(d...)
 	m.AgentlessScanningSettings = settingsObj
 
 	return diags
+}
+
+// flattenDSPMServicePermissions returns null when the backend holds no service permissions,
+// so a config without dspm_service_permissions shows no drift.
+func flattenDSPMServicePermissions(
+	ctx context.Context,
+	dspmSettings *models.GcpAgentlessScanningSettings,
+) (types.Map, diag.Diagnostics) {
+	if dspmSettings == nil || dspmSettings.UserInputs == nil || len(dspmSettings.UserInputs.DspmServicePermissions) == 0 {
+		return types.MapNull(types.BoolType), nil
+	}
+	return types.MapValueFrom(ctx, types.BoolType, dspmSettings.UserInputs.DspmServicePermissions)
 }
 
 func (r *cloudGoogleRegistrationSettingsResource) Create(
@@ -498,6 +535,10 @@ func (r *cloudGoogleRegistrationSettingsResource) Create(
 
 	current, diags := r.getRegistration(ctx, data.RegistrationID.ValueString())
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(validateDSPMServicePermissionsFeature(ctx, &data, current)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -591,6 +632,10 @@ func (r *cloudGoogleRegistrationSettingsResource) Update(
 
 	current, diags := r.getRegistration(ctx, data.RegistrationID.ValueString())
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(validateDSPMServicePermissionsFeature(ctx, &data, current)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -795,6 +840,34 @@ func (r *cloudGoogleRegistrationSettingsResource) isIOAEnabled(
 	return false
 }
 
+// validateDSPMServicePermissionsFeature rejects dspm_service_permissions on a registration without DSPM, where the backend drops them.
+func validateDSPMServicePermissionsFeature(
+	ctx context.Context,
+	data *cloudGoogleRegistrationSettingsModel,
+	registration *models.DtoGCPRegistration,
+) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if !utils.IsKnown(data.AgentlessScanningSettings) {
+		return diags
+	}
+
+	var settings agentlessScanningSettingsModel
+	diags.Append(settings.FromObject(ctx, data.AgentlessScanningSettings)...)
+	if diags.HasError() || settings.DSPMServicePermissions.IsNull() || isFeatureEnabled(registration, featureDSPM) {
+		return diags
+	}
+
+	diags.AddAttributeError(
+		path.Root("agentless_scanning_settings").AtName("dspm_service_permissions"),
+		"DSPM Not Enabled",
+		fmt.Sprintf(
+			"dspm_service_permissions requires DSPM to be enabled for registration %s. Enable dspm in the cloud_google_registration resource or remove dspm_service_permissions.",
+			data.RegistrationID.ValueString(),
+		),
+	)
+	return diags
+}
+
 func isFeatureEnabled(registration *models.DtoGCPRegistration, feature string) bool {
 	if registration == nil {
 		return false
@@ -926,6 +999,7 @@ func (r *cloudGoogleRegistrationSettingsResource) updateRegistration(
 
 // marshalAgentlessScanningSettings maps TF state (agentlessScanningSettingsModel) → gofalcon update request.
 // Sends to both dspm_settings and vulnerability_scanning_settings — BE handles routing based on enabled features.
+// The DSPM-only values go to dspm_settings alone.
 func marshalAgentlessScanningSettings(
 	ctx context.Context,
 	settingsObj types.Object,
@@ -1016,8 +1090,22 @@ func marshalAgentlessScanningSettings(
 		Infra:             infraMap,
 	}
 
-	updateReq.DspmSettings = agentlessSettings
 	updateReq.VulnerabilityScanningSettings = agentlessSettings
+
+	dspmUserInputs := *userInputs
+	if utils.IsKnown(settings.DSPMServicePermissions) {
+		var permissions map[string]bool
+		diags.Append(settings.DSPMServicePermissions.ElementsAs(ctx, &permissions, false)...)
+		if diags.HasError() {
+			return diags
+		}
+		dspmUserInputs.DspmServicePermissions = permissions
+	}
+
+	// Shallow copies: the DSPM request shares everything with the vulnerability scanning one except its user inputs.
+	dspmSettings := *agentlessSettings
+	dspmSettings.UserInputs = &dspmUserInputs
+	updateReq.DspmSettings = &dspmSettings
 
 	return diags
 }
