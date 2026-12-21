@@ -25,6 +25,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var (
@@ -476,12 +477,34 @@ func (r *preventionPolicyAttachmentResource) Delete(
 		return
 	}
 
+	resp.Diagnostics.Append(removeAttachments(ctx, r.client, state)...)
+}
+
+// removeAttachments detaches every host group and rule group in state from the
+// policy. A 404 means the group is no longer attached, so it is not an error.
+func removeAttachments(
+	ctx context.Context,
+	client *client.CrowdStrikeAPISpecification,
+	state preventionPolicyAttachmentResourceModel,
+) diag.Diagnostics {
 	emptySet := basetypes.SetValue{}
 
-	resp.Diagnostics.Append(
-		syncHostGroups(ctx, r.client, emptySet, state.HostGroups, state.ID.ValueString())...)
-	resp.Diagnostics.Append(
-		syncRuleGroups(ctx, r.client, emptySet, state.RuleGroups, state.ID.ValueString())...)
+	diags := syncHostGroups(ctx, client, emptySet, state.HostGroups, state.ID.ValueString())
+	diags.Append(syncRuleGroups(ctx, client, emptySet, state.RuleGroups, state.ID.ValueString())...)
+
+	var result diag.Diagnostics
+	for _, d := range diags {
+		if d.Summary() == notFoundErrorSummary {
+			tflog.Debug(ctx, "Prevention policy attachment already removed", map[string]any{
+				"policy_id": state.ID.ValueString(),
+				"detail":    d.Detail(),
+			})
+			continue
+		}
+		result.Append(d)
+	}
+
+	return result
 }
 
 func (r *preventionPolicyAttachmentResource) ImportState(
