@@ -186,12 +186,19 @@ func updateHostGroups(
 		},
 	)
 	if err != nil {
-		diags.AddError("Error updating content update policy host groups", fmt.Sprintf(
+		detail := fmt.Sprintf(
 			"Error %s host groups (%s) to content update policy (%s): %s",
 			actionMsg,
 			strings.Join(hostGroupIDs, ", "),
 			policyID,
 			err.Error(),
+		)
+		diags.Append(tferrors.NewDiagnosticFromAPIError(
+			tferrors.Update,
+			err,
+			apiScopesReadWrite,
+			tferrors.WithDetail(detail),
+			tferrors.WithNotFoundDetail(detail),
 		))
 
 		return diags

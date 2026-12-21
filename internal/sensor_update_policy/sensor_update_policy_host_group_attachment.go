@@ -359,15 +359,21 @@ func (r *sensorUpdatePolicyHostGroupAttachmentResource) Delete(
 ) {
 	var state sensorUpdatePolicyHostGroupAttachmentResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
-	resp.Diagnostics.Append(
-		syncHostGroups(
-			ctx,
-			r.client,
-			basetypes.SetValue{},
-			state.HostGroups,
-			state.ID.ValueString(),
-		)...)
+	diags := syncHostGroups(
+		ctx,
+		r.client,
+		basetypes.SetValue{},
+		state.HostGroups,
+		state.ID.ValueString(),
+	)
+	if tferrors.HasNotFoundError(diags) {
+		return
+	}
+	resp.Diagnostics.Append(diags...)
 }
 
 func (r *sensorUpdatePolicyHostGroupAttachmentResource) ImportState(

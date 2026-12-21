@@ -12,6 +12,7 @@ import (
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/clientoverrides"
 	fwtypes "github.com/crowdstrike/terraform-provider-crowdstrike/internal/framework/types"
 	hostgroups "github.com/crowdstrike/terraform-provider-crowdstrike/internal/host_groups"
+	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/tferrors"
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/utils"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -316,12 +317,19 @@ func updateHostGroups(
 		},
 	)
 	if err != nil {
-		diags.AddError("Error updating sensor update policy host groups", fmt.Sprintf(
+		detail := fmt.Sprintf(
 			"Error %s host groups (%s) to sensor update policy (%s): %s",
 			actionMsg,
 			strings.Join(hostGroupIDs, ", "),
 			policyID,
 			err.Error(),
+		)
+		diags.Append(tferrors.NewDiagnosticFromAPIError(
+			tferrors.Update,
+			err,
+			apiScopesReadWrite,
+			tferrors.WithDetail(detail),
+			tferrors.WithNotFoundDetail(detail),
 		))
 
 		return diags
