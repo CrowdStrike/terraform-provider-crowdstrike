@@ -476,10 +476,15 @@ func (r *filevantagePolicyAttachmentResource) Delete(
 
 	emptySet := basetypes.SetValue{}
 
-	resp.Diagnostics.Append(
-		syncAttachmentHostGroups(ctx, r.client, emptySet, state.HostGroups, state.ID.ValueString())...)
-	resp.Diagnostics.Append(
-		syncAttachmentRuleGroups(ctx, r.client, emptySet, state.RuleGroups, state.ID.ValueString())...)
+	diags := syncAttachmentHostGroups(ctx, r.client, emptySet, state.HostGroups, state.ID.ValueString())
+	diags.Append(syncAttachmentRuleGroups(ctx, r.client, emptySet, state.RuleGroups, state.ID.ValueString())...)
+
+	// A 404 means the policy is already gone, so nothing is left to detach.
+	for _, d := range diags {
+		if d.Summary() != tferrors.NotFoundErrorSummary {
+			resp.Diagnostics.Append(d)
+		}
+	}
 }
 
 func (r *filevantagePolicyAttachmentResource) ImportState(
@@ -575,14 +580,14 @@ func syncAttachmentHostGroups(
 			},
 		)
 		if err != nil {
-			diags.AddError(
-				"Error updating FileVantage policy host groups",
-				fmt.Sprintf(
-					"Could not add host groups to FileVantage policy (%s): %s",
-					policyID,
-					err.Error(),
-				),
-			)
+			detail := fmt.Sprintf("Could not add host groups to FileVantage policy (%s): %s", policyID, err.Error())
+			diags.Append(tferrors.NewDiagnosticFromAPIError(
+				tferrors.Update,
+				err,
+				attachmentRequiredScopes,
+				tferrors.WithDetail(detail),
+				tferrors.WithNotFoundDetail(detail),
+			))
 		}
 	}
 
@@ -596,14 +601,14 @@ func syncAttachmentHostGroups(
 			},
 		)
 		if err != nil {
-			diags.AddError(
-				"Error updating FileVantage policy host groups",
-				fmt.Sprintf(
-					"Could not remove host groups from FileVantage policy (%s): %s",
-					policyID,
-					err.Error(),
-				),
-			)
+			detail := fmt.Sprintf("Could not remove host groups from FileVantage policy (%s): %s", policyID, err.Error())
+			diags.Append(tferrors.NewDiagnosticFromAPIError(
+				tferrors.Update,
+				err,
+				attachmentRequiredScopes,
+				tferrors.WithDetail(detail),
+				tferrors.WithNotFoundDetail(detail),
+			))
 		}
 	}
 
@@ -639,14 +644,14 @@ func syncAttachmentRuleGroups(
 			},
 		)
 		if err != nil {
-			diags.AddError(
-				"Error updating FileVantage policy rule groups",
-				fmt.Sprintf(
-					"Could not add rule groups to FileVantage policy (%s): %s",
-					policyID,
-					err.Error(),
-				),
-			)
+			detail := fmt.Sprintf("Could not add rule groups to FileVantage policy (%s): %s", policyID, err.Error())
+			diags.Append(tferrors.NewDiagnosticFromAPIError(
+				tferrors.Update,
+				err,
+				attachmentRequiredScopes,
+				tferrors.WithDetail(detail),
+				tferrors.WithNotFoundDetail(detail),
+			))
 		}
 	}
 
@@ -660,14 +665,14 @@ func syncAttachmentRuleGroups(
 			},
 		)
 		if err != nil {
-			diags.AddError(
-				"Error updating FileVantage policy rule groups",
-				fmt.Sprintf(
-					"Could not remove rule groups from FileVantage policy (%s): %s",
-					policyID,
-					err.Error(),
-				),
-			)
+			detail := fmt.Sprintf("Could not remove rule groups from FileVantage policy (%s): %s", policyID, err.Error())
+			diags.Append(tferrors.NewDiagnosticFromAPIError(
+				tferrors.Update,
+				err,
+				attachmentRequiredScopes,
+				tferrors.WithDetail(detail),
+				tferrors.WithNotFoundDetail(detail),
+			))
 		}
 	}
 

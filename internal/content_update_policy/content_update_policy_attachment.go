@@ -369,14 +369,17 @@ func (r *contentUpdatePolicyAttachmentResource) Delete(
 		return
 	}
 
-	resp.Diagnostics.Append(
-		syncHostGroups(
-			ctx,
-			r.client,
-			basetypes.SetValue{},
-			state.HostGroups,
-			state.ID.ValueString(),
-		)...)
+	diags := syncHostGroups(
+		ctx,
+		r.client,
+		basetypes.SetValue{},
+		state.HostGroups,
+		state.ID.ValueString(),
+	)
+	if tferrors.HasNotFoundError(diags) {
+		return
+	}
+	resp.Diagnostics.Append(diags...)
 }
 
 func (r *contentUpdatePolicyAttachmentResource) ImportState(
