@@ -821,8 +821,8 @@ func (m *cloudSecuritySuppressionRuleResourceModel) wrap(
 }
 
 // Expand converts the Terraform model to an API Rule Selection Filter.
-func (c ruleSelectionFilterModel) Expand(ctx context.Context) (*models.SuppressionrulesRuleSelectionFilter, diag.Diagnostics) {
-	var ruleSelectionFilter models.SuppressionrulesRuleSelectionFilter
+func (c ruleSelectionFilterModel) Expand(ctx context.Context) (*models.ApimodelsRuleSelectionFilter, diag.Diagnostics) {
+	var ruleSelectionFilter models.ApimodelsRuleSelectionFilter
 	var diags diag.Diagnostics
 
 	if c.Ids.IsNull() {

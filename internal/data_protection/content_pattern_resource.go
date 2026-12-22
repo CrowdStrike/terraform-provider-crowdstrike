@@ -262,10 +262,10 @@ func (r *dataProtectionContentPatternResource) Update(
 	}
 
 	updateRequest := &models.APIContentPatternUpdateRequestV1{
-		ID:                plan.ID.ValueString(),
-		Name:              plan.Name.ValueString(),
-		Description:       plan.Description.ValueString(),
-		MinMatchThreshold: plan.MinMatchThreshold.ValueInt32(),
+		ID:                ptrOrNil(plan.ID.ValueString()),
+		Name:              ptrOrNil(plan.Name.ValueString()),
+		Description:       ptrOrNil(plan.Description.ValueString()),
+		MinMatchThreshold: ptrOrNil(plan.MinMatchThreshold.ValueInt32()),
 		Regexes:           []string{plan.Regex.ValueString()},
 	}
 
