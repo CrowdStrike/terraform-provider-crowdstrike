@@ -10,6 +10,7 @@ import (
 	"github.com/crowdstrike/gofalcon/falcon/models"
 	hostgroups "github.com/crowdstrike/terraform-provider-crowdstrike/internal/host_groups"
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/scopes"
+	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/tferrors"
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/utils"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -170,12 +171,19 @@ func updateRuleGroups(
 		},
 	)
 	if err != nil {
-		diags.AddError("Error updating prevention policy rule groups", fmt.Sprintf(
+		detail := fmt.Sprintf(
 			"Error %s rule groups (%s) to prevention policy (%s): %s",
 			actionMsg,
 			strings.Join(ruleGroupIDs, ", "),
 			id,
 			err.Error(),
+		)
+		diags.Append(tferrors.NewDiagnosticFromAPIError(
+			tferrors.Update,
+			err,
+			apiScopes,
+			tferrors.WithDetail(detail),
+			tferrors.WithNotFoundDetail(detail),
 		))
 
 		return diags
@@ -530,12 +538,19 @@ func updateHostGroups(
 		},
 	)
 	if err != nil {
-		diags.AddError("Error updating prevention policy host groups", fmt.Sprintf(
+		detail := fmt.Sprintf(
 			"Error %s host groups (%s) to prevention policy (%s): %s",
 			actionMsg,
 			strings.Join(hostGroupIDs, ", "),
 			policyID,
 			err.Error(),
+		)
+		diags.Append(tferrors.NewDiagnosticFromAPIError(
+			tferrors.Update,
+			err,
+			apiScopes,
+			tferrors.WithDetail(detail),
+			tferrors.WithNotFoundDetail(detail),
 		))
 
 		return diags
