@@ -1,17 +1,21 @@
 package ioarulegroup_test
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"testing"
 
+	"github.com/crowdstrike/gofalcon/falcon/client/custom_ioa"
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/acctest"
+	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/testconfig"
 	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
@@ -33,7 +37,7 @@ func TestAccIOARuleGroupResource_Basic(t *testing.T) {
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("modified_by"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("modified_on"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("cid"), knownvalue.NotNull()),
-					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("deleted"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("deleted"), knownvalue.Bool(false)),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("committed_on"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("name"), knownvalue.StringExact(rName)),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("platform"), knownvalue.StringExact("Linux")),
@@ -44,6 +48,93 @@ func TestAccIOARuleGroupResource_Basic(t *testing.T) {
 				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccIOARuleGroupResource_disappears(t *testing.T) {
+	rName := acctest.RandomResourceName()
+	groupID := statecheck.CompareValue(compare.ValuesDiffer())
+	var deletedID string
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config: testAccIOARuleGroupConfigEnabledWithRule(rName),
+				Check: func(s *terraform.State) error {
+					rs, ok := s.RootModule().Resources[resourceName]
+					if !ok {
+						return fmt.Errorf("resource %s not found in state", resourceName)
+					}
+					deletedID = rs.Primary.ID
+					return nil
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					groupID.AddStateValue(resourceName, tfjsonpath.New("id")),
+				},
+			},
+			{
+				// The API soft-deletes the group: GET still returns it with
+				// deleted set, and it keeps enabled and its rules unflagged. No
+				// comment is sent, as with a console delete, so nothing else in
+				// the group changes.
+				PreConfig: func() {
+					params := custom_ioa.NewDeleteRuleGroupsMixin0Params().
+						WithContext(context.Background()).
+						WithIds([]string{deletedID})
+					if _, err := testconfig.GetTestClient().CustomIoa.DeleteRuleGroupsMixin0(params); err != nil {
+						t.Fatalf("deleting IOA rule group %s outside Terraform: %s", deletedID, err)
+					}
+				},
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				RefreshPlanChecks: resource.RefreshPlanChecks{
+					PostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionCreate),
+					},
+				},
+			},
+			{
+				Config: testAccIOARuleGroupConfigEnabledWithRule(rName),
+				ConfigStateChecks: []statecheck.StateCheck{
+					groupID.AddStateValue(resourceName, tfjsonpath.New("id")),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("deleted"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("rules"), knownvalue.ListExact([]knownvalue.Check{
+						knownvalue.ObjectPartial(map[string]knownvalue.Check{
+							"instance_id": knownvalue.NotNull(),
+							"name":        knownvalue.StringExact("Detect Suspicious Process"),
+							"enabled":     knownvalue.Bool(true),
+						}),
+					})),
+				},
+			},
+			{
+				ResourceName: resourceName,
+				ImportState:  true,
+				ImportStateIdFunc: func(*terraform.State) (string, error) {
+					return deletedID, nil
+				},
+				ExpectError: regexp.MustCompile(`Cannot import non-existent remote object`),
+			},
+		},
+	})
+}
+
+func TestAccIOARuleGroupResource_importNonexistent(t *testing.T) {
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config:        testAccIOARuleGroupConfigBasic(acctest.RandomResourceName(), "Linux"),
+				ResourceName:  resourceName,
+				ImportState:   true,
+				ImportStateId: "0123456789abcdef0123456789abcdef",
+				ExpectError:   regexp.MustCompile(`Cannot import non-existent remote object`),
 			},
 		},
 	})
@@ -66,7 +157,7 @@ func TestAccIOARuleGroupResource_Update(t *testing.T) {
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("modified_on"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("committed_on"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("cid"), knownvalue.NotNull()),
-					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("deleted"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("deleted"), knownvalue.Bool(false)),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("name"), knownvalue.StringExact(rName)),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("platform"), knownvalue.StringExact("Linux")),
 					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("enabled"), knownvalue.Bool(false)),
@@ -671,6 +762,31 @@ resource "crowdstrike_ioa_rule_group" "test" {
   name     = %[1]q
   platform = %[2]q
 }`, rName, platform)
+}
+
+func testAccIOARuleGroupConfigEnabledWithRule(rName string) string {
+	return fmt.Sprintf(`
+resource "crowdstrike_ioa_rule_group" "test" {
+  name     = %[1]q
+  platform = "Linux"
+  enabled  = true
+
+  rules = [
+    {
+      name             = "Detect Suspicious Process"
+      description      = "Detects a suspicious process"
+      pattern_severity = "low"
+      type             = "Process Creation"
+      action           = "Monitor"
+      enabled          = true
+
+      image_filename = {
+        include = ".*/tmp/suspicious"
+      }
+    }
+  ]
+}
+`, rName)
 }
 
 func testAccIOARuleGroupConfigUpdate(rName string) string {

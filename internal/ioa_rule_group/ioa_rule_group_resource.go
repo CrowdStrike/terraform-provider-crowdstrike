@@ -1691,13 +1691,25 @@ func (r *ioaRuleGroupResource) readRuleGroup(
 		return nil, diags
 	}
 
-	if res == nil || res.Payload == nil || len(res.Payload.Resources) == 0 || res.Payload.Resources[0] == nil {
+	if res == nil || res.Payload == nil {
 		diags.Append(tferrors.NewEmptyResponseError(tferrors.Read))
 		return nil, diags
 	}
 
 	if diag := tferrors.NewDiagnosticFromPayloadErrors(tferrors.Read, res.Payload.Errors); diag != nil {
 		diags.Append(diag)
+		return nil, diags
+	}
+
+	// The API returns no group for an unknown ID and soft-deletes groups: a
+	// deleted group is still returned with deleted set. It keeps its enabled
+	// value and its rules are not flagged as deleted, so only the group's own
+	// deleted flag shows that it is gone.
+	if len(res.Payload.Resources) == 0 || res.Payload.Resources[0] == nil ||
+		(res.Payload.Resources[0].Deleted != nil && *res.Payload.Resources[0].Deleted) {
+		diags.Append(tferrors.NewNotFoundError(
+			fmt.Sprintf("IOA rule group %s was not found. It may have been deleted outside Terraform.", groupID),
+		))
 		return nil, diags
 	}
 
