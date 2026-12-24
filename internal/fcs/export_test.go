@@ -22,6 +22,8 @@ var (
 	BuildPatchAccount               = buildPatchAccount
 	WrapCloudAWSAccount             = (*cloudAWSAccountModel).wrap
 	NewAgentlessRoleChanges         = newAgentlessRoleChanges
+	IngestReadOnlyEventsRequest     = ingestReadOnlyEventsRequest
+	ValidateIngestReadOnlyEvents    = validateIngestReadOnlyEvents
 
 	FlattenEventhubSettings    = flattenEventhubSettings
 	FlattenAzureTenantFeatures = flattenAzureTenantFeatures
