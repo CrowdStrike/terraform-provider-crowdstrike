@@ -55,6 +55,7 @@ type realtimeVisibilityOptions struct {
 	LogIngestionS3BucketPrefix types.String `tfsdk:"log_ingestion_s3_bucket_prefix"`
 	LogIngestionKmsKeyArn      types.String `tfsdk:"log_ingestion_kms_key_arn"`
 	Regions                    types.List   `tfsdk:"regions"`
+	IngestReadOnlyEvents       types.Bool   `tfsdk:"ingest_readonly_events"`
 }
 
 type idpOptions struct {
@@ -379,6 +380,12 @@ func (r *cloudAWSAccountResource) Schema(
 							AWSRegionsOrAllListValidator(),
 						},
 					},
+					"ingest_readonly_events": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Default:     booldefault.StaticBool(false),
+						Description: "Also ingest read-only CloudTrail management events, which are excluded by default. Requires enabled = true and log_ingestion_method = 'eventbridge'. Read-only events can add significant volume",
+					},
 				},
 				Default: objectdefault.StaticValue(
 					types.ObjectValueMust(
@@ -392,6 +399,7 @@ func (r *cloudAWSAccountResource) Schema(
 							"log_ingestion_s3_bucket_prefix": types.StringType,
 							"log_ingestion_kms_key_arn":      types.StringType,
 							"regions":                        types.ListType{ElemType: types.StringType},
+							"ingest_readonly_events":         types.BoolType,
 						},
 						map[string]attr.Value{
 							"enabled":                        types.BoolValue(false),
@@ -403,6 +411,7 @@ func (r *cloudAWSAccountResource) Schema(
 							"log_ingestion_s3_bucket_prefix": types.StringNull(),
 							"log_ingestion_kms_key_arn":      types.StringNull(),
 							"regions":                        types.ListNull(types.StringType),
+							"ingest_readonly_events":         types.BoolValue(false),
 						},
 					),
 				),
@@ -887,6 +896,7 @@ func (r *cloudAWSAccountResource) createCloudAccount(
 		if !model.RealtimeVisibility.LogIngestionSnsTopicArn.IsNull() {
 			createAccount.S3LogIngestionSnsTopicArn = model.RealtimeVisibility.LogIngestionSnsTopicArn.ValueString()
 		}
+		createAccount.IngestReadonlyEvents = ingestReadOnlyEventsRequest(model.RealtimeVisibility)
 	}
 
 	// Add RTVD regions
@@ -1169,9 +1179,36 @@ func (m *cloudAWSAccountModel) wrap(ctx context.Context, cloudAccount *models.Do
 		m.RealtimeVisibility.LogIngestionSnsTopicArn = settings.LogIngestionSnsTopicArn
 		m.RealtimeVisibility.LogIngestionS3BucketPrefix = settings.LogIngestionS3BucketPrefix
 		m.RealtimeVisibility.LogIngestionKmsKeyArn = settings.LogIngestionKmsKeyArn
+		m.RealtimeVisibility.IngestReadOnlyEvents = settings.IngestReadOnlyEvents
 	}
 
 	return diags
+}
+
+// ingestReadOnlyEventsRequest returns the ingest_readonly_events value to send on create and patch.
+// A known value is always sent, so that false opts out: on patch, an absent value keeps the stored setting.
+func ingestReadOnlyEventsRequest(rtv *realtimeVisibilityOptions) *bool {
+	if rtv == nil || !utils.IsKnown(rtv.IngestReadOnlyEvents) {
+		return nil
+	}
+	return rtv.IngestReadOnlyEvents.ValueBoolPointer()
+}
+
+// validateIngestReadOnlyEvents rejects ingest_readonly_events = true in a configuration that the API rejects:
+// it needs real-time visibility enabled and the eventbridge log ingestion method.
+func validateIngestReadOnlyEvents(rtv *realtimeVisibilityOptions, diags *diag.Diagnostics) {
+	if rtv == nil || !utils.IsKnown(rtv.IngestReadOnlyEvents) || !rtv.IngestReadOnlyEvents.ValueBool() {
+		return
+	}
+	attrPath := path.Root("realtime_visibility").AtName("ingest_readonly_events")
+	if utils.IsKnown(rtv.Enabled) && !rtv.Enabled.ValueBool() {
+		diags.AddAttributeError(attrPath, "Invalid configuration",
+			"ingest_readonly_events requires realtime_visibility.enabled = true")
+	}
+	if utils.IsKnown(rtv.LogIngestionMethod) && rtv.LogIngestionMethod.ValueString() != "eventbridge" {
+		diags.AddAttributeError(attrPath, "Invalid configuration",
+			"ingest_readonly_events requires log_ingestion_method = 'eventbridge'")
+	}
 }
 
 // Update updates the resource and sets the updated Terraform state on success.
@@ -1321,6 +1358,7 @@ func buildPatchAccount(
 		patchAccount.S3LogIngestionBucketPrefix = model.RealtimeVisibility.LogIngestionS3BucketPrefix.ValueString()
 		patchAccount.S3LogIngestionKmsKeyArn = model.RealtimeVisibility.LogIngestionKmsKeyArn.ValueString()
 		patchAccount.S3LogIngestionSnsTopicArn = model.RealtimeVisibility.LogIngestionSnsTopicArn.ValueString()
+		patchAccount.IngestReadonlyEvents = ingestReadOnlyEventsRequest(model.RealtimeVisibility)
 	}
 
 	// Add RTVD regions
@@ -1505,6 +1543,7 @@ func (r *cloudAWSAccountResource) ImportState(
 		LogIngestionS3BucketPrefix: types.StringNull(),
 		LogIngestionKmsKeyArn:      types.StringNull(),
 		Regions:                    types.ListNull(types.StringType),
+		IngestReadOnlyEvents:       types.BoolValue(false),
 	})...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -1579,6 +1618,8 @@ func (r *cloudAWSAccountResource) ValidateConfig(
 			}
 		}
 	}
+
+	validateIngestReadOnlyEvents(config.RealtimeVisibility, &resp.Diagnostics)
 
 	// Validate DSPM and vulnerability scanning role name consistency
 	if config.DSPM != nil && config.DSPM.Enabled.ValueBool() && config.VulnerabilityScanning != nil && config.VulnerabilityScanning.Enabled.ValueBool() {

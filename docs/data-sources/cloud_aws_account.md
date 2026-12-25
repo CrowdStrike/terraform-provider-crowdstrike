@@ -87,6 +87,7 @@ Read-Only:
 - `iam_role_arn` (String) The ARN of the AWS IAM role used to access this AWS account
 - `iam_role_name` (String) The name of the AWS IAM role used to access this AWS account
 - `idp_enabled` (Boolean) Whether Identity Protection is enabled
+- `ingest_readonly_events` (Boolean) Whether read-only CloudTrail management events are ingested through EventBridge (the real-time visibility ingest_readonly_events setting). False when real-time visibility is disabled
 - `intermediate_role_arn` (String) The ARN of the intermediate role used to assume the AWS IAM role
 - `is_organization_management_account` (Boolean) Indicates whether this is the management account (formerly known as the root account) of an AWS Organization
 - `organization_id` (String) The AWS Organization ID

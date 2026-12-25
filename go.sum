@@ -39,6 +39,8 @@ github.com/crowdstrike/gofalcon v0.24.1-0.20261112204641-8b08e6595866 h1:smTzKZO
 github.com/crowdstrike/gofalcon v0.24.1-0.20261112204641-8b08e6595866/go.mod h1:qPVn2IRwzJGWSwSE33tN0ZU/EyqO3zmDpJTKWiymJCk=
 github.com/crowdstrike/gofalcon v0.25.1-0.20261221182757-918151241deb h1:3tqztlZW8FVtPkFrHCCV3ij4fW2RExA6+5II61+UW+0=
 github.com/crowdstrike/gofalcon v0.25.1-0.20261221182757-918151241deb/go.mod h1:QBaOuyVxGiyOxDXkveOGK6+lmc2FIcJxohZ4rQxX5bA=
+github.com/crowdstrike/gofalcon v0.26.1-0.20261224223228-09a076417239 h1:F8WUmPEk6E28MFkuZ7QMCRcw2NQStetLYqlqkN7XZcc=
+github.com/crowdstrike/gofalcon v0.26.1-0.20261224223228-09a076417239/go.mod h1:QBaOuyVxGiyOxDXkveOGK6+lmc2FIcJxohZ4rQxX5bA=
 github.com/cyphar/filepath-securejoin v0.4.1 h1:JyxxyPEaktOD+GAnqIqTf9A8tHyAG22rowi7HkoSU1s=
 github.com/cyphar/filepath-securejoin v0.4.1/go.mod h1:Sdj7gXlvMcPZsbhwhQ33GguGLDGQL7h7bg04C/+u9jI=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

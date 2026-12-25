@@ -54,6 +54,7 @@ type cloudAWSAccountDataModel struct {
 	AgentlessUseResourceAffixes      types.Bool   `tfsdk:"agentless_use_resource_affixes"`
 	AssetInventoryEnabled            types.Bool   `tfsdk:"asset_inventory_enabled"`
 	RealtimeVisibilityEnabled        types.Bool   `tfsdk:"realtime_visibility_enabled"`
+	IngestReadOnlyEvents             types.Bool   `tfsdk:"ingest_readonly_events"`
 	IDPEnabled                       types.Bool   `tfsdk:"idp_enabled"`
 	SensorManagementEnabled          types.Bool   `tfsdk:"sensor_management_enabled"`
 	DSPMEnabled                      types.Bool   `tfsdk:"dspm_enabled"`
@@ -193,6 +194,10 @@ func (d *cloudAwsAccountsDataSource) Schema(
 						"realtime_visibility_enabled": schema.BoolAttribute{
 							Computed:    true,
 							Description: "Whether real-time visibility is enabled",
+						},
+						"ingest_readonly_events": schema.BoolAttribute{
+							Computed:    true,
+							Description: "Whether read-only CloudTrail management events are ingested through EventBridge (the real-time visibility ingest_readonly_events setting). False when real-time visibility is disabled",
 						},
 						"idp_enabled": schema.BoolAttribute{
 							Computed:    true,
@@ -338,6 +343,7 @@ func (d *cloudAwsAccountsDataSource) Read(
 			AgentlessUseResourceAffixes:      tempModel.AgentlessUseResourceAffixes,
 			AssetInventoryEnabled:            tempModel.AssetInventory.Enabled,
 			RealtimeVisibilityEnabled:        tempModel.RealtimeVisibility.Enabled,
+			IngestReadOnlyEvents:             tempModel.RealtimeVisibility.IngestReadOnlyEvents,
 			IDPEnabled:                       tempModel.IDP.Enabled,
 			SensorManagementEnabled:          tempModel.SensorManagement.Enabled,
 			DSPMEnabled:                      tempModel.DSPM.Enabled,

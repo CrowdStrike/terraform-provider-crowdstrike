@@ -3,7 +3,7 @@ module github.com/crowdstrike/terraform-provider-crowdstrike
 go 1.26.0
 
 require (
-	github.com/crowdstrike/gofalcon v0.25.1-0.20261221182757-918151241deb
+	github.com/crowdstrike/gofalcon v0.26.1-0.20261224223228-09a076417239
 	github.com/go-openapi/errors v0.22.8
 	github.com/go-openapi/runtime v0.33.2
 	github.com/go-openapi/strfmt v0.27.1

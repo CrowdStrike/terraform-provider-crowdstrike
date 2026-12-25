@@ -21,6 +21,7 @@ type settingsConfig struct {
 	LogIngestionSnsTopicArn    types.String
 	LogIngestionS3BucketPrefix types.String
 	LogIngestionKmsKeyArn      types.String
+	IngestReadOnlyEvents       types.Bool
 
 	// DSPM and Vulnerability Scanning role settings
 	DSPMRoleName                       types.String
@@ -70,6 +71,7 @@ func newSettingsConfig(ctx context.Context, settings interface{}, diags *diag.Di
 		LogIngestionSnsTopicArn:    types.StringNull(),
 		LogIngestionS3BucketPrefix: types.StringNull(),
 		LogIngestionKmsKeyArn:      types.StringNull(),
+		IngestReadOnlyEvents:       types.BoolValue(false),
 
 		// Initialize DSPM and Vulnerability Scanning settings
 		DSPMRoleName:                       types.StringNull(),
@@ -95,6 +97,7 @@ func newSettingsConfig(ctx context.Context, settings interface{}, diags *diag.Di
 		LogIngestionSnsTopicArn            string `mapstructure:"s3.log.ingestion.sns.topic.arn"`
 		LogIngestionS3BucketPrefix         string `mapstructure:"s3.log.ingestion.bucket.prefix"`
 		LogIngestionKmsKeyArn              string `mapstructure:"s3.log.ingestion.kms.key.arn"`
+		IngestReadOnlyEvents               string `mapstructure:"log.ingestion.readonly.events"`
 		DSPMRole                           string `mapstructure:"dspm.role"`
 		DSPMHostAccountID                  string `mapstructure:"dspm.host.account"`
 		VulnerabilityScanningRole          string `mapstructure:"vulnerability_scanning.role"`
@@ -121,6 +124,9 @@ func newSettingsConfig(ctx context.Context, settings interface{}, diags *diag.Di
 	config.LogIngestionSnsTopicArn = flex.StringValueToFramework(raw.LogIngestionSnsTopicArn)
 	config.LogIngestionS3BucketPrefix = flex.StringValueToFramework(raw.LogIngestionS3BucketPrefix)
 	config.LogIngestionKmsKeyArn = flex.StringValueToFramework(raw.LogIngestionKmsKeyArn)
+	// The setting is "true" or "false"; absent or invalid reads as false, the API default.
+	ingestReadOnlyEvents, _ := strconv.ParseBool(raw.IngestReadOnlyEvents)
+	config.IngestReadOnlyEvents = types.BoolValue(ingestReadOnlyEvents)
 
 	// Assign DSPM and Vulnerability Scanning settings
 	config.DSPMRoleName = flex.StringValueToFramework(raw.DSPMRole)
