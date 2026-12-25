@@ -59,7 +59,7 @@ func TestPolicyPatchOverrideSendsEmptyDescription(t *testing.T) {
 		ID:          utils.Addr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
 		IsEnabled:   utils.Addr(false),
 		Name:        "policy",
-		Description: "",
+		Description: ptrOrNil(""),
 	}
 
 	generated, err := json.Marshal(patch)
@@ -73,7 +73,7 @@ func TestPolicyPatchOverrideSendsEmptyDescription(t *testing.T) {
 
 	overridden, err := json.Marshal(&policyPatchOverride{
 		PolicymanagerExternalPolicyPatch: *patch,
-		Description:                      patch.Description,
+		Description:                      valueOf(patch.Description),
 	})
 	require.NoError(t, err)
 	assert.Contains(t, string(overridden), `"description":""`)
@@ -86,12 +86,12 @@ func TestPolicyPatchOverridePreservesOtherFields(t *testing.T) {
 		ID:          utils.Addr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
 		IsEnabled:   utils.Addr(true),
 		Name:        "policy",
-		Description: "a description",
+		Description: ptrOrNil("a description"),
 	}
 
 	body, err := json.Marshal(&policyPatchOverride{
 		PolicymanagerExternalPolicyPatch: *patch,
-		Description:                      patch.Description,
+		Description:                      valueOf(patch.Description),
 	})
 	require.NoError(t, err)
 
@@ -374,8 +374,8 @@ func TestPolicyGetReaderOverrideDecodesExtendedProperties(t *testing.T) {
 	require.NotNil(t, policy.PolicyProperties)
 	require.NotNil(t, policy.PolicyProperties.EnableClipboardWebOrigin)
 	assert.True(t, *policy.PolicyProperties.EnableClipboardWebOrigin)
-	assert.Equal(t, "deep_scan", policy.PolicyProperties.InspectionDepth)
-	assert.Equal(t, int32(300), policy.PolicyProperties.EujDialogTimeout)
+	assert.Equal(t, "deep_scan", valueOf(policy.PolicyProperties.InspectionDepth))
+	assert.Equal(t, int32(300), valueOf(policy.PolicyProperties.EujDialogTimeout))
 }
 
 // TestPolicyGetReaderOverrideDelegatesNon200 keeps the typed errors tferrors

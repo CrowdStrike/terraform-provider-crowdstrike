@@ -172,32 +172,32 @@ func TestAccDataProtectionPolicy_update(t *testing.T) {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BeExcludeDomains
+						return derefOrZero(p.PolicyProperties.BeExcludeDomains)
 					},
 				),
 				checkRemotePolicyValue("be_splash_message_source", "default", func(p *models.PolicymanagerExternalPolicy) any {
 					if p.PolicyProperties == nil {
 						return nil
 					}
-					return p.PolicyProperties.BeSplashMessageSource
+					return derefOrZero(p.PolicyProperties.BeSplashMessageSource)
 				}),
 				checkRemotePolicyValue("allow_notifications", "default", func(p *models.PolicymanagerExternalPolicy) any {
 					if p.PolicyProperties == nil {
 						return nil
 					}
-					return p.PolicyProperties.AllowNotifications
+					return derefOrZero(p.PolicyProperties.AllowNotifications)
 				}),
 				checkRemotePolicyValue("block_notifications", "default", func(p *models.PolicymanagerExternalPolicy) any {
 					if p.PolicyProperties == nil {
 						return nil
 					}
-					return p.PolicyProperties.BlockNotifications
+					return derefOrZero(p.PolicyProperties.BlockNotifications)
 				}),
 				checkRemotePolicyValue("euj_dialog_box_logo", "", func(p *models.PolicymanagerExternalPolicy) any {
 					if p.PolicyProperties == nil {
 						return nil
 					}
-					return p.PolicyProperties.EujDialogBoxLogo
+					return derefOrZero(p.PolicyProperties.EujDialogBoxLogo)
 				}),
 				checkRemotePolicyEujHeader(""),
 				checkRemotePolicyEujOptions(true, true, nil),
@@ -261,50 +261,50 @@ func TestAccDataProtectionPolicy_update(t *testing.T) {
 								if p.PolicyProperties == nil {
 									return nil
 								}
-								return p.PolicyProperties.BeExcludeDomains
+								return derefOrZero(p.PolicyProperties.BeExcludeDomains)
 							},
 						),
 						checkRemotePolicyValue("be_splash_custom_message", "Checking this file", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.BeSplashCustomMessage
+							return derefOrZero(p.PolicyProperties.BeSplashCustomMessage)
 						}),
 						checkRemotePolicyValue("custom_allow_notification", "This action was logged", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.CustomAllowNotification
+							return derefOrZero(p.PolicyProperties.CustomAllowNotification)
 						}),
 						checkRemotePolicyValue("custom_block_notification", "This action was blocked", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.CustomBlockNotification
+							return derefOrZero(p.PolicyProperties.CustomBlockNotification)
 						}),
 						checkRemotePolicyValue("be_splash_message_source", "custom", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.BeSplashMessageSource
+							return derefOrZero(p.PolicyProperties.BeSplashMessageSource)
 						}),
 						checkRemotePolicyValue("allow_notifications", "custom", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.AllowNotifications
+							return derefOrZero(p.PolicyProperties.AllowNotifications)
 						}),
 						checkRemotePolicyValue("block_notifications", "custom", func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.BlockNotifications
+							return derefOrZero(p.PolicyProperties.BlockNotifications)
 						}),
 						checkRemotePolicyValue("euj_dialog_box_logo", policyTransparentLogo, func(p *models.PolicymanagerExternalPolicy) any {
 							if p.PolicyProperties == nil {
 								return nil
 							}
-							return p.PolicyProperties.EujDialogBoxLogo
+							return derefOrZero(p.PolicyProperties.EujDialogBoxLogo)
 						}),
 						checkRemotePolicyEujHeader("Explain why you need this file."),
 						checkRemotePolicyEujOptions(false, false, []string{"Legal review", "Customer request"}),
@@ -896,7 +896,7 @@ func TestAccDataProtectionPolicy_omittedSettingDrift(t *testing.T) {
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(policyResourceName, tfjsonpath.New("be_upload_timeout_seconds"), knownvalue.Int32Exact(40)),
 					mutateRemotePolicySettings(&models.PolicymanagerPolicyProperties{
-						BeUploadTimeoutDurationSeconds: 99,
+						BeUploadTimeoutDurationSeconds: utils.Addr(int32(99)),
 					}),
 				},
 				ExpectNonEmptyPlan: true,
@@ -915,7 +915,7 @@ func TestAccDataProtectionPolicy_omittedSettingDrift(t *testing.T) {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BeUploadTimeoutDurationSeconds
+						return derefOrZero(p.PolicyProperties.BeUploadTimeoutDurationSeconds)
 					}),
 				},
 			},
@@ -987,13 +987,13 @@ func TestAccDataProtectionPolicy_maxFileSize(t *testing.T) {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.MaxFileSizeToInspect
+						return derefOrZero(p.PolicyProperties.MaxFileSizeToInspect)
 					}),
 					checkRemotePolicyValue("max_file_size_to_inspect_unit", testCase.unit, func(p *models.PolicymanagerExternalPolicy) any {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.MaxFileSizeToInspectUnit
+						return derefOrZero(p.PolicyProperties.MaxFileSizeToInspectUnit)
 					}),
 				},
 			})
@@ -1046,13 +1046,13 @@ func TestAccDataProtectionPolicy_bePasteClipboardMaxSize(t *testing.T) {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BePasteClipboardMaxSize
+						return derefOrZero(p.PolicyProperties.BePasteClipboardMaxSize)
 					}),
 					checkRemotePolicyValue("be_paste_clipboard_max_size_unit", "KiB", func(p *models.PolicymanagerExternalPolicy) any {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BePasteClipboardMaxSizeUnit
+						return derefOrZero(p.PolicyProperties.BePasteClipboardMaxSizeUnit)
 					}),
 				},
 			},
@@ -1069,13 +1069,13 @@ func TestAccDataProtectionPolicy_bePasteClipboardMaxSize(t *testing.T) {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BePasteClipboardMaxSize
+						return derefOrZero(p.PolicyProperties.BePasteClipboardMaxSize)
 					}),
 					checkRemotePolicyValue("be_paste_clipboard_max_size_unit", "Bytes", func(p *models.PolicymanagerExternalPolicy) any {
 						if p.PolicyProperties == nil {
 							return nil
 						}
-						return p.PolicyProperties.BePasteClipboardMaxSizeUnit
+						return derefOrZero(p.PolicyProperties.BePasteClipboardMaxSizeUnit)
 					}),
 				},
 			},
@@ -1628,7 +1628,9 @@ var policyWindowsScopedSettings = []policyScopedSetting{
 	{
 		"browsers_without_active_extension", `"block_policy"`, knownvalue.StringExact("block_policy"),
 		"browsers_without_active_extension", "block_policy", "allow",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BrowsersWithoutActiveExtension },
+		func(p *models.PolicymanagerPolicyProperties) any {
+			return derefOrZero(p.BrowsersWithoutActiveExtension)
+		},
 	},
 	{
 		"block_all_data_access", `true`, knownvalue.Bool(true),
@@ -1648,27 +1650,29 @@ var policyWindowsScopedSettings = []policyScopedSetting{
 	{
 		"evidence_storage_max_free_space_percent", `50`, knownvalue.Float64Exact(50),
 		"evidence_storage_free_disk_perc", float64(50), float64(2),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.EvidenceStorageFreeDiskPerc },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.EvidenceStorageFreeDiskPerc) },
 	},
 	{
 		"evidence_storage_max_size_gib", `10`, knownvalue.Float64Exact(10),
 		"evidence_storage_max_size", float64(10), float64(1),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.EvidenceStorageMaxSize },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.EvidenceStorageMaxSize) },
 	},
 	{
 		"screen_capture", `true`, knownvalue.Bool(true),
 		"enable_screen_capture", true, false,
-		func(p *models.PolicymanagerPolicyProperties) any { return p.EnableScreenCapture },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.EnableScreenCapture) },
 	},
 	{
 		"screen_capture_pre_event_seconds", `"5"`, knownvalue.StringExact("5"),
 		"screen_capture_duration_pre_event", "5", "3",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.ScreenCaptureDurationPreEvent },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.ScreenCaptureDurationPreEvent) },
 	},
 	{
 		"screen_capture_post_event_seconds", `"10"`, knownvalue.StringExact("10"),
 		"screen_capture_duration_post_event", "10", "3",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.ScreenCaptureDurationPostEvent },
+		func(p *models.PolicymanagerPolicyProperties) any {
+			return derefOrZero(p.ScreenCaptureDurationPostEvent)
+		},
 	},
 	{
 		"network_inspection", `true`, knownvalue.Bool(true),
@@ -1678,7 +1682,9 @@ var policyWindowsScopedSettings = []policyScopedSetting{
 	{
 		"network_inspection_files_exceeding_size_limit", `"block"`, knownvalue.StringExact("block"),
 		"network_inspection_files_exceeding_size_limit", "block", "allow",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.NetworkInspectionFilesExceedingSizeLimit },
+		func(p *models.PolicymanagerPolicyProperties) any {
+			return derefOrZero(p.NetworkInspectionFilesExceedingSizeLimit)
+		},
 	},
 }
 
@@ -1905,27 +1911,27 @@ var policySharedSettings = []policySharedSetting{
 	{
 		"minimum_similarity_threshold", knownvalue.StringExact("80"), `"50"`, knownvalue.StringExact("50"),
 		"similarity_threshold", "80", "50",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.SimilarityThreshold },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.SimilarityThreshold) },
 	},
 	{
 		"inspection_depth", knownvalue.StringExact("balanced"), `"deep_scan"`, knownvalue.StringExact("deep_scan"),
 		"inspection_depth", "balanced", "deep_scan",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.InspectionDepth },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.InspectionDepth) },
 	},
 	{
 		"inspection_confidence", knownvalue.StringExact("medium"), `"high"`, knownvalue.StringExact("high"),
 		"min_confidence_level", "medium", "high",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.MinConfidenceLevel },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.MinConfidenceLevel) },
 	},
 	{
 		"max_file_size", knownvalue.Float64Exact(104857600), `512`, knownvalue.Float64Exact(512),
 		"max_file_size_to_inspect", float64(104857600), float64(512),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.MaxFileSizeToInspect },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.MaxFileSizeToInspect) },
 	},
 	{
 		"max_file_size_unit", knownvalue.StringExact("Bytes"), `"KB"`, knownvalue.StringExact("KB"),
 		"max_file_size_to_inspect_unit", "Bytes", "KB",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.MaxFileSizeToInspectUnit },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.MaxFileSizeToInspectUnit) },
 	},
 	{
 		"be_splash_screen", knownvalue.Bool(true), `false`, knownvalue.Bool(false),
@@ -1935,42 +1941,46 @@ var policySharedSettings = []policySharedSetting{
 	{
 		"be_upload_timeout_seconds", knownvalue.Int32Exact(40), `90`, knownvalue.Int32Exact(90),
 		"be_upload_timeout_duration_seconds", int32(40), int32(90),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BeUploadTimeoutDurationSeconds },
+		func(p *models.PolicymanagerPolicyProperties) any {
+			return derefOrZero(p.BeUploadTimeoutDurationSeconds)
+		},
 	},
 	{
 		"be_upload_timeout_response", knownvalue.StringExact("allow"), `"block"`, knownvalue.StringExact("block"),
 		"be_upload_timeout_response", "allow", "block",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BeUploadTimeoutResponse },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BeUploadTimeoutResponse) },
 	},
 	{
 		"be_paste_timeout_milliseconds", knownvalue.Int32Exact(800), `1500`, knownvalue.Int32Exact(1500),
 		"be_paste_timeout_duration_milliseconds", int32(800), int32(1500),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteTimeoutDurationMilliseconds },
+		func(p *models.PolicymanagerPolicyProperties) any {
+			return derefOrZero(p.BePasteTimeoutDurationMilliseconds)
+		},
 	},
 	{
 		"be_paste_timeout_response", knownvalue.StringExact("allow"), `"block"`, knownvalue.StringExact("block"),
 		"be_paste_timeout_response", "allow", "block",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteTimeoutResponse },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BePasteTimeoutResponse) },
 	},
 	{
 		"be_paste_clipboard_min_size", knownvalue.Float64Exact(32), `0.5`, knownvalue.Float64Exact(0.5),
 		"be_paste_clipboard_min_size", float64(32), float64(0.5),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteClipboardMinSize },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BePasteClipboardMinSize) },
 	},
 	{
 		"be_paste_clipboard_min_size_unit", knownvalue.StringExact("Bytes"), `"KiB"`, knownvalue.StringExact("KiB"),
 		"be_paste_clipboard_min_size_unit", "Bytes", "KiB",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteClipboardMinSizeUnit },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BePasteClipboardMinSizeUnit) },
 	},
 	{
 		"be_paste_clipboard_max_size", knownvalue.Float64Exact(0.0625), `4096`, knownvalue.Float64Exact(4096),
 		"be_paste_clipboard_max_size", float64(0.0625), float64(4096),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteClipboardMaxSize },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BePasteClipboardMaxSize) },
 	},
 	{
 		"be_paste_clipboard_max_size_unit", knownvalue.StringExact("KiB"), `"Bytes"`, knownvalue.StringExact("Bytes"),
 		"be_paste_clipboard_max_size_unit", "KiB", "Bytes",
-		func(p *models.PolicymanagerPolicyProperties) any { return p.BePasteClipboardMaxSizeUnit },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.BePasteClipboardMaxSizeUnit) },
 	},
 	{
 		"be_paste_clipboard_block_over_max_size", knownvalue.Bool(false), `true`, knownvalue.Bool(true),
@@ -1987,7 +1997,7 @@ var policySharedSettings = []policySharedSetting{
 	{
 		"euj_dialog_timeout", knownvalue.Int32Exact(120), `300`, knownvalue.Int32Exact(300),
 		"euj_dialog_timeout", int32(120), int32(300),
-		func(p *models.PolicymanagerPolicyProperties) any { return p.EujDialogTimeout },
+		func(p *models.PolicymanagerPolicyProperties) any { return derefOrZero(p.EujDialogTimeout) },
 	},
 }
 
@@ -2097,6 +2107,16 @@ func wrappedErrorRegexp(phrase string) *regexp.Regexp {
 func deref[T any](value *T) any {
 	if value == nil {
 		return nil
+	}
+
+	return *value
+}
+
+// derefOrZero renders a pointer field as the zero value when nil, matching the value-typed fields gofalcon used to generate.
+func derefOrZero[T any](value *T) any {
+	var zero T
+	if value == nil {
+		return zero
 	}
 
 	return *value

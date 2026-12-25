@@ -1644,33 +1644,33 @@ func expandPolicyProperties(
 			EnableContentInspection:   plan.ContentInspection.ValueBoolPointer(),
 			EnableClipboardInspection: plan.ClipboardInspection.ValueBoolPointer(),
 			SimilarityDetection:       plan.SimilarityDetection.ValueBoolPointer(),
-			SimilarityThreshold:       plan.MinimumSimilarityThreshold.ValueString(),
-			InspectionDepth:           plan.InspectionDepth.ValueString(),
-			MinConfidenceLevel:        plan.InspectionConfidence.ValueString(),
-			MaxFileSizeToInspect:      plan.MaxFileSize.ValueFloat64(),
-			MaxFileSizeToInspectUnit:  plan.MaxFileSizeUnit.ValueString(),
+			SimilarityThreshold:       ptrOrNil(plan.MinimumSimilarityThreshold.ValueString()),
+			InspectionDepth:           ptrOrNil(plan.InspectionDepth.ValueString()),
+			MinConfidenceLevel:        ptrOrNil(plan.InspectionConfidence.ValueString()),
+			MaxFileSizeToInspect:      ptrOrNil(plan.MaxFileSize.ValueFloat64()),
+			MaxFileSizeToInspectUnit:  ptrOrNil(plan.MaxFileSizeUnit.ValueString()),
 
 			BeSplashEnabled:                        plan.BeSplashScreen.ValueBoolPointer(),
-			BeUploadTimeoutDurationSeconds:         plan.BeUploadTimeoutSeconds.ValueInt32(),
-			BeUploadTimeoutResponse:                plan.BeUploadTimeoutResponse.ValueString(),
-			BePasteTimeoutDurationMilliseconds:     plan.BePasteTimeoutMilliseconds.ValueInt32(),
-			BePasteTimeoutResponse:                 plan.BePasteTimeoutResponse.ValueString(),
-			BePasteClipboardMinSize:                plan.BePasteClipboardMinSize.ValueFloat64(),
-			BePasteClipboardMinSizeUnit:            plan.BePasteClipboardMinSizeUnit.ValueString(),
-			BePasteClipboardMaxSize:                plan.BePasteClipboardMaxSize.ValueFloat64(),
-			BePasteClipboardMaxSizeUnit:            plan.BePasteClipboardMaxSizeUnit.ValueString(),
+			BeUploadTimeoutDurationSeconds:         ptrOrNil(plan.BeUploadTimeoutSeconds.ValueInt32()),
+			BeUploadTimeoutResponse:                ptrOrNil(plan.BeUploadTimeoutResponse.ValueString()),
+			BePasteTimeoutDurationMilliseconds:     ptrOrNil(plan.BePasteTimeoutMilliseconds.ValueInt32()),
+			BePasteTimeoutResponse:                 ptrOrNil(plan.BePasteTimeoutResponse.ValueString()),
+			BePasteClipboardMinSize:                ptrOrNil(plan.BePasteClipboardMinSize.ValueFloat64()),
+			BePasteClipboardMinSizeUnit:            ptrOrNil(plan.BePasteClipboardMinSizeUnit.ValueString()),
+			BePasteClipboardMaxSize:                ptrOrNil(plan.BePasteClipboardMaxSize.ValueFloat64()),
+			BePasteClipboardMaxSizeUnit:            ptrOrNil(plan.BePasteClipboardMaxSizeUnit.ValueString()),
 			BePasteClipboardOverSizeBehaviourBlock: plan.BePasteClipboardBlockOverMaxSize.ValueBoolPointer(),
 
 			EujRequireAdditionalDetails: plan.EujRequireAdditionalDetails.ValueBoolPointer(),
-			EujDialogTimeout:            plan.EujDialogTimeout.ValueInt32(),
+			EujDialogTimeout:            ptrOrNil(plan.EujDialogTimeout.ValueInt32()),
 
 			// The three message-source enums and euj_header_text are derived from
 			// other attributes rather than mirroring a wire field, so the provider
 			// states them explicitly on every write instead of relying on a server
 			// default or on the API's merge.
-			BeSplashMessageSource: messageSource(plan.BeCustomSplashMessage),
-			AllowNotifications:    messageSource(plan.CustomAllowedActionNotification),
-			BlockNotifications:    messageSource(plan.CustomBlockedActionNotification),
+			BeSplashMessageSource: ptrOrNil(messageSource(plan.BeCustomSplashMessage)),
+			AllowNotifications:    ptrOrNil(messageSource(plan.CustomAllowedActionNotification)),
+			BlockNotifications:    ptrOrNil(messageSource(plan.CustomBlockedActionNotification)),
 			EujHeaderText:         expandEujHeaderText(plan.EujCustomHeaderText, write.builtinHeader),
 
 			// Each message text is sent only when it is configured, which the
@@ -1678,9 +1678,9 @@ func expandPolicyProperties(
 			// job of the source enum above, not of an empty text: the API rejects ""
 			// on the two notification fields outright, with
 			// `length must be at least 2 and at max 256`.
-			BeSplashCustomMessage:   plan.BeCustomSplashMessage.ValueString(),
-			CustomAllowNotification: plan.CustomAllowedActionNotification.ValueString(),
-			CustomBlockNotification: plan.CustomBlockedActionNotification.ValueString(),
+			BeSplashCustomMessage:   ptrOrNil(plan.BeCustomSplashMessage.ValueString()),
+			CustomAllowNotification: ptrOrNil(plan.CustomAllowedActionNotification.ValueString()),
+			CustomBlockNotification: ptrOrNil(plan.CustomBlockedActionNotification.ValueString()),
 		},
 
 		// gofalcon does not model this field, so it only reaches the wire
@@ -1722,17 +1722,17 @@ func expandPlatformScopedSettings(
 ) {
 	switch plan.PlatformName.ValueString() {
 	case platformWindows:
-		properties.BrowsersWithoutActiveExtension = plan.BrowsersWithoutActiveExtension.ValueString()
+		properties.BrowsersWithoutActiveExtension = ptrOrNil(plan.BrowsersWithoutActiveExtension.ValueString())
 		properties.BlockAllDataAccess = plan.BlockAllDataAccess.ValueBoolPointer()
 		properties.EnableScreenCapture = plan.ScreenCapture.ValueBoolPointer()
-		properties.ScreenCaptureDurationPreEvent = plan.ScreenCapturePreEventSeconds.ValueString()
-		properties.ScreenCaptureDurationPostEvent = plan.ScreenCapturePostEventSeconds.ValueString()
+		properties.ScreenCaptureDurationPreEvent = ptrOrNil(plan.ScreenCapturePreEventSeconds.ValueString())
+		properties.ScreenCaptureDurationPostEvent = ptrOrNil(plan.ScreenCapturePostEventSeconds.ValueString())
 		properties.EvidenceDownloadEnabled = plan.EvidenceStorage.ValueBoolPointer()
 		properties.EvidenceEncryptedEnabled = plan.EndUserEncryptionActivity.ValueBoolPointer()
-		properties.EvidenceStorageFreeDiskPerc = plan.EvidenceStorageMaxFreeSpacePercent.ValueFloat64()
-		properties.EvidenceStorageMaxSize = plan.EvidenceStorageMaxSizeGiB.ValueFloat64()
+		properties.EvidenceStorageFreeDiskPerc = ptrOrNil(plan.EvidenceStorageMaxFreeSpacePercent.ValueFloat64())
+		properties.EvidenceStorageMaxSize = ptrOrNil(plan.EvidenceStorageMaxSizeGiB.ValueFloat64())
 		properties.EnableNetworkInspection = plan.NetworkInspection.ValueBoolPointer()
-		properties.NetworkInspectionFilesExceedingSizeLimit = plan.NetworkInspectionFilesExceedingSizeLimit.ValueString()
+		properties.NetworkInspectionFilesExceedingSizeLimit = ptrOrNil(plan.NetworkInspectionFilesExceedingSizeLimit.ValueString())
 	case platformMac:
 		properties.EnableOCR = plan.EnableOCR.ValueBoolPointer()
 	}
@@ -1972,7 +1972,7 @@ func buildPatch(
 			ID:               plan.ID.ValueStringPointer(),
 			IsEnabled:        plan.Enabled.ValueBoolPointer(),
 			Name:             plan.Name.ValueString(),
-			Description:      plan.Description.ValueString(),
+			Description:      ptrOrNil(plan.Description.ValueString()),
 			HostGroups:       flex.ExpandSetAs[string](ctx, plan.HostGroups, &diags),
 			PolicyProperties: &properties.PolicymanagerPolicyProperties,
 		},
@@ -2390,25 +2390,25 @@ func (m *dataProtectionPolicyResourceModel) wrap(
 	m.ClipboardInspection = types.BoolPointerValue(properties.EnableClipboardInspection)
 	m.ClipboardWebOrigin = types.BoolPointerValue(properties.EnableClipboardWebOrigin)
 	m.SimilarityDetection = types.BoolPointerValue(properties.SimilarityDetection)
-	m.MinimumSimilarityThreshold = types.StringValue(properties.SimilarityThreshold)
-	m.InspectionDepth = types.StringValue(properties.InspectionDepth)
-	m.InspectionConfidence = types.StringValue(properties.MinConfidenceLevel)
-	m.MaxFileSize = types.Float64Value(properties.MaxFileSizeToInspect)
-	m.MaxFileSizeUnit = types.StringValue(properties.MaxFileSizeToInspectUnit)
+	m.MinimumSimilarityThreshold = types.StringValue(valueOf(properties.SimilarityThreshold))
+	m.InspectionDepth = types.StringValue(valueOf(properties.InspectionDepth))
+	m.InspectionConfidence = types.StringValue(valueOf(properties.MinConfidenceLevel))
+	m.MaxFileSize = types.Float64Value(valueOf(properties.MaxFileSizeToInspect))
+	m.MaxFileSizeUnit = types.StringValue(valueOf(properties.MaxFileSizeToInspectUnit))
 
 	m.BeSplashScreen = types.BoolPointerValue(properties.BeSplashEnabled)
-	m.BeUploadTimeoutSeconds = types.Int32Value(properties.BeUploadTimeoutDurationSeconds)
-	m.BeUploadTimeoutResponse = types.StringValue(properties.BeUploadTimeoutResponse)
-	m.BePasteTimeoutMilliseconds = types.Int32Value(properties.BePasteTimeoutDurationMilliseconds)
-	m.BePasteTimeoutResponse = types.StringValue(properties.BePasteTimeoutResponse)
-	m.BePasteClipboardMinSize = types.Float64Value(properties.BePasteClipboardMinSize)
-	m.BePasteClipboardMinSizeUnit = types.StringValue(properties.BePasteClipboardMinSizeUnit)
-	m.BePasteClipboardMaxSize = types.Float64Value(properties.BePasteClipboardMaxSize)
-	m.BePasteClipboardMaxSizeUnit = types.StringValue(properties.BePasteClipboardMaxSizeUnit)
+	m.BeUploadTimeoutSeconds = types.Int32Value(valueOf(properties.BeUploadTimeoutDurationSeconds))
+	m.BeUploadTimeoutResponse = types.StringValue(valueOf(properties.BeUploadTimeoutResponse))
+	m.BePasteTimeoutMilliseconds = types.Int32Value(valueOf(properties.BePasteTimeoutDurationMilliseconds))
+	m.BePasteTimeoutResponse = types.StringValue(valueOf(properties.BePasteTimeoutResponse))
+	m.BePasteClipboardMinSize = types.Float64Value(valueOf(properties.BePasteClipboardMinSize))
+	m.BePasteClipboardMinSizeUnit = types.StringValue(valueOf(properties.BePasteClipboardMinSizeUnit))
+	m.BePasteClipboardMaxSize = types.Float64Value(valueOf(properties.BePasteClipboardMaxSize))
+	m.BePasteClipboardMaxSizeUnit = types.StringValue(valueOf(properties.BePasteClipboardMaxSizeUnit))
 	m.BePasteClipboardBlockOverMaxSize = types.BoolPointerValue(properties.BePasteClipboardOverSizeBehaviourBlock)
 
 	m.EujRequireAdditionalDetails = types.BoolPointerValue(properties.EujRequireAdditionalDetails)
-	m.EujDialogTimeout = types.Int32Value(properties.EujDialogTimeout)
+	m.EujDialogTimeout = types.Int32Value(valueOf(properties.EujDialogTimeout))
 
 	// The C2 strings canonicalize an empty remote to null via flex, so an unset
 	// field reads back as null rather than as "".
@@ -2421,13 +2421,13 @@ func (m *dataProtectionPolicyResourceModel) wrap(
 	// Each collapsed pair reads back as the text only when the wire source says
 	// custom and the text is non-empty.
 	m.BeCustomSplashMessage = flattenCustomMessage(
-		properties.BeSplashMessageSource, properties.BeSplashCustomMessage,
+		valueOf(properties.BeSplashMessageSource), valueOf(properties.BeSplashCustomMessage),
 	)
 	m.CustomAllowedActionNotification = flattenCustomMessage(
-		properties.AllowNotifications, properties.CustomAllowNotification,
+		valueOf(properties.AllowNotifications), valueOf(properties.CustomAllowNotification),
 	)
 	m.CustomBlockedActionNotification = flattenCustomMessage(
-		properties.BlockNotifications, properties.CustomBlockNotification,
+		valueOf(properties.BlockNotifications), valueOf(properties.CustomBlockNotification),
 	)
 
 	m.EujCustomHeaderText = flattenEujHeaderText(properties.EujHeaderText)
@@ -2450,7 +2450,7 @@ func (m *dataProtectionPolicyResourceModel) wrap(
 	// contradict the null the plan carries on Mac. They are read on Windows only.
 	if platformName == platformWindows {
 		m.BrowsersWithoutActiveExtension = flex.StringValueToFramework(
-			properties.BrowsersWithoutActiveExtension,
+			valueOf(properties.BrowsersWithoutActiveExtension),
 		)
 		m.BlockAllDataAccess = types.BoolPointerValue(properties.BlockAllDataAccess)
 	} else {
@@ -2459,15 +2459,15 @@ func (m *dataProtectionPolicyResourceModel) wrap(
 	}
 
 	m.ScreenCapture = types.BoolPointerValue(properties.EnableScreenCapture)
-	m.ScreenCapturePreEventSeconds = flex.StringValueToFramework(properties.ScreenCaptureDurationPreEvent)
-	m.ScreenCapturePostEventSeconds = flex.StringValueToFramework(properties.ScreenCaptureDurationPostEvent)
+	m.ScreenCapturePreEventSeconds = flex.StringValueToFramework(valueOf(properties.ScreenCaptureDurationPreEvent))
+	m.ScreenCapturePostEventSeconds = flex.StringValueToFramework(valueOf(properties.ScreenCaptureDurationPostEvent))
 	m.EvidenceStorage = types.BoolPointerValue(properties.EvidenceDownloadEnabled)
 	m.EndUserEncryptionActivity = types.BoolPointerValue(properties.EvidenceEncryptedEnabled)
-	m.EvidenceStorageMaxFreeSpacePercent = float64OrNull(properties.EvidenceStorageFreeDiskPerc)
-	m.EvidenceStorageMaxSizeGiB = float64OrNull(properties.EvidenceStorageMaxSize)
+	m.EvidenceStorageMaxFreeSpacePercent = float64OrNull(valueOf(properties.EvidenceStorageFreeDiskPerc))
+	m.EvidenceStorageMaxSizeGiB = float64OrNull(valueOf(properties.EvidenceStorageMaxSize))
 	m.NetworkInspection = types.BoolPointerValue(properties.EnableNetworkInspection)
 	m.NetworkInspectionFilesExceedingSizeLimit = flex.StringValueToFramework(
-		properties.NetworkInspectionFilesExceedingSizeLimit,
+		valueOf(properties.NetworkInspectionFilesExceedingSizeLimit),
 	)
 	m.EnableOCR = types.BoolPointerValue(properties.EnableOCR)
 
