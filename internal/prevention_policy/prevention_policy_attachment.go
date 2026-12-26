@@ -302,16 +302,13 @@ func (r *preventionPolicyAttachmentResource) Create(
 
 	resp.Diagnostics.Append(
 		syncHostGroups(ctx, r.client, planHostGroups, existingHostGroups, plan.ID.ValueString())...)
-	if resp.Diagnostics.HasError() {
-		return
+	if !resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(
+			syncRuleGroups(ctx, r.client, planRuleGroups, existingRuleGroups, plan.ID.ValueString())...)
 	}
 
-	resp.Diagnostics.Append(
-		syncRuleGroups(ctx, r.client, planRuleGroups, existingRuleGroups, plan.ID.ValueString())...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
+	// Save state even if a sync failed. Some of the groups may be attached by now,
+	// and Terraform can only detach the ones that are in state.
 	policy, diags = getPreventionPolicy(ctx, r.client, plan.ID.ValueString())
 	if diags.HasError() {
 		if tferrors.HasNotFoundError(diags) {
