@@ -638,12 +638,15 @@ func (r *itAutomationTaskResource) Schema(
 			"additional_file_ids": schema.SetAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
-				Description: "Additional RTR Response file IDs (65 characters) to be available for the task.",
+				Description: "Additional RTR Response file IDs (32 or 65 characters) to be available for the task.",
 				Validators: []validator.Set{
 					setvalidator.NoNullValues(),
 					setvalidator.SizeBetween(1, 100),
 					setvalidator.ValueStringsAre(
-						stringvalidator.LengthBetween(65, 65),
+						stringvalidator.Any(
+							stringvalidator.LengthBetween(32, 32),
+							stringvalidator.LengthBetween(65, 65),
+						),
 					),
 				},
 			},
