@@ -105,7 +105,6 @@ resource "crowdstrike_correlation_rule" "advanced_rule" {
 
 - `cid` (String) The CID of the environment (tenant ID). Must be 32 lowercase hex characters with no `-NN` checksum suffix (the canonical form the API returns).
 - `name` (String) Name of the correlation rule.
-- `notifications` (Attributes Set) Notifications sent when the rule requires attention. Each entry describes a delivery channel and is routed to the rule's regular (errors/warnings) array, the guardrail (auto-deactivation) array, or both via `is_guardrail`. At least one entry MUST set `is_guardrail = true`. Regular entries always send on failure and never on success — these options are not configurable. (see [below for nested schema](#nestedatt--notifications))
 - `schedule` (Attributes) The schedule that controls when the rule runs. (see [below for nested schema](#nestedatt--schedule))
 - `search` (Attributes) The search configuration that defines the rule's detection logic. (see [below for nested schema](#nestedatt--search))
 - `severity` (String) The severity level of generated alerts. Valid values: `informational`, `low`, `medium`, `high`, `critical`.
@@ -116,26 +115,11 @@ resource "crowdstrike_correlation_rule" "advanced_rule" {
 - `comment` (String) A comment describing the rule or its most recent change.
 - `description` (String) Description of the correlation rule.
 - `mitre_attack` (Attributes List) MITRE ATT&CK mappings for the rule. Maximum of 10 entries. (see [below for nested schema](#nestedatt--mitre_attack))
+- `notifications` (Attributes Set) Notifications sent when the rule requires attention. Omit this attribute or set it to an empty set to configure no notifications. Each entry is routed to the regular (errors/warnings) list or the guardrail (auto-deactivation) list via `is_guardrail`. Regular entries send on failure and never on success. (see [below for nested schema](#nestedatt--notifications))
 
 ### Read-Only
 
 - `id` (String) The rule id. This is the stable rule identifier, not a version id.
-
-<a id="nestedatt--notifications"></a>
-### Nested Schema for `notifications`
-
-Required:
-
-- `type` (String) The notification channel type. Valid values: `email`, `slack`, `pagerduty`, `webhook`, `ms_teams`.
-
-Optional:
-
-- `config_id` (String) The Fusion SOAR configuration identifier for the delivery channel, written to the API `config.config_id`. Holds the concrete integration instance id for non-email channels (e.g. the `slack`/`webhook`/`ms_teams` integration). Must be unset when `type = "email"`.
-- `is_guardrail` (Boolean) If true, the entry is sent to the rule's guardrail notification list, which fires when the platform auto-deactivates the rule for exceeding outcome thresholds (50 outcomes when the rule runs more than once per 24 hours; 100 outcomes otherwise). At least one notification on every rule must set this to `true`. Defaults to `false`.
-- `plugin_id` (String) The Fusion SOAR plugin identifier for the delivery channel, written to the API `config.plugin_id`. Used by channels backed by a plugin connector (e.g. `slack` sends the connector kind such as `slack.incoming_webhook`). Must be unset when `type = "email"`.
-- `recipients` (List of String) Email addresses to notify. Required (at least one) when `type = "email"`; not used by other channel types, which route through `plugin_id`/`config_id` instead.
-- `severity` (String) Optional per-notification severity label. Valid values: `critical`, `high`, `medium`, `low`, `informational`.
-
 
 <a id="nestedatt--schedule"></a>
 ### Nested Schema for `schedule`
@@ -177,6 +161,22 @@ Required:
 Optional:
 
 - `technique_id` (String) The MITRE ATT&CK technique ID (e.g., `T1078`).
+
+
+<a id="nestedatt--notifications"></a>
+### Nested Schema for `notifications`
+
+Required:
+
+- `type` (String) The notification channel type. Valid values: `email`, `slack`, `pagerduty`, `webhook`, `ms_teams`.
+
+Optional:
+
+- `config_id` (String) The Fusion SOAR configuration identifier for the delivery channel, written to the API `config.config_id`. Holds the concrete integration instance id for non-email channels (e.g. the `slack`/`webhook`/`ms_teams` integration). Must be unset when `type = "email"`.
+- `is_guardrail` (Boolean) If true, the entry is sent to the rule's guardrail notification list, which fires when the platform auto-deactivates the rule for exceeding outcome thresholds (50 outcomes when the rule runs more than once per 24 hours; 100 outcomes otherwise). Configure a guardrail notification to receive an alert if Falcon auto-deactivates the rule. Defaults to `false`.
+- `plugin_id` (String) The Fusion SOAR plugin identifier for the delivery channel, written to the API `config.plugin_id`. Used by channels backed by a plugin connector (e.g. `slack` sends the connector kind such as `slack.incoming_webhook`). Must be unset when `type = "email"`.
+- `recipients` (List of String) Email addresses to notify. Required (at least one) when `type = "email"`; not used by other channel types, which route through `plugin_id`/`config_id` instead.
+- `severity` (String) Optional per-notification severity label. Valid values: `critical`, `high`, `medium`, `low`, `informational`.
 
 ## Import
 
