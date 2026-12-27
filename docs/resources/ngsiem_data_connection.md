@@ -43,7 +43,10 @@ resource "crowdstrike_ngsiem_data_connector_config" "s3" {
     region                = "us-east-1"
     sqs_name              = "my-s3-notification-queue"
     authentication_method = "iam_assume_role"
-    iam_assume_role       = "arn:aws:iam::123456789012:role/crowdstrike-s3-ingest"
+    # Use the IAM role name. The external ID must match the sts:ExternalId
+    # condition in the role trust policy.
+    iam_assume_role = "crowdstrike-s3-ingest"
+    external_id     = "replace-with-connector-external-id"
   })
 }
 
