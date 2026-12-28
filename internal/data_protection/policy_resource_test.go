@@ -2246,10 +2246,10 @@ func (reorderRemotePolicyClassificationsCheck) CheckState(
 
 	reordered := slices.Clone(policy.PolicyProperties.Classifications)
 	slices.Reverse(reordered)
-	properties := *policy.PolicyProperties
-	properties.Classifications = reordered
+	// Only classifications is sent. Echoing the decoded properties back would send
+	// the empty notification texts the API returns, which it rejects on write.
 	resp.Error = patchPolicyOutOfBand(ctx, req.State, &models.PolicymanagerExternalPolicyPatch{
-		PolicyProperties: &properties,
+		PolicyProperties: &models.PolicymanagerPolicyProperties{Classifications: reordered},
 	})
 }
 
