@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/crowdstrike/terraform-provider-crowdstrike/internal/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/compare"
 	sdkacctest "github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
@@ -77,6 +79,72 @@ data "crowdstrike_cloud_security_suppression_rules" "cloud_risk_test" {
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "id",
+			},
+		},
+	})
+}
+
+func TestCloudSecuritySuppressionRuleResource_TypeRequiresReplace(t *testing.T) {
+	rName := acctest.RandomResourceName()
+	resourceName := "crowdstrike_cloud_security_suppression_rule.test"
+	config := func(ruleType, comment string) string {
+		return fmt.Sprintf(`
+resource "crowdstrike_cloud_security_suppression_rule" "test" {
+  name    = %[1]q
+  type    = %[2]q
+  reason  = "compensating-control"
+  comment = %[3]q
+
+  rule_selection_filter = {
+    names = ["Unused identity with excessive permissions"]
+  }
+
+  asset_filter = {
+    resource_ids = ["terraform-provider-crowdstrike-test-nonexistent"]
+  }
+}
+`, rName, ruleType, comment)
+	}
+
+	idChangesOnReplace := statecheck.CompareValue(compare.ValuesDiffer())
+	idStableOnUpdate := statecheck.CompareValue(compare.ValuesSame())
+
+	resource.ParallelTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config: config("IOM", "first"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("type"), knownvalue.StringExact("IOM")),
+					idChangesOnReplace.AddStateValue(resourceName, tfjsonpath.New("id")),
+				},
+			},
+			{
+				Config: config("CloudRisk", "first"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionReplace),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("type"), knownvalue.StringExact("CloudRisk")),
+					idChangesOnReplace.AddStateValue(resourceName, tfjsonpath.New("id")),
+					idStableOnUpdate.AddStateValue(resourceName, tfjsonpath.New("id")),
+				},
+			},
+			{
+				Config: config("CloudRisk", "second"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("type"), knownvalue.StringExact("CloudRisk")),
+					statecheck.ExpectKnownValue(resourceName, tfjsonpath.New("comment"), knownvalue.StringExact("second")),
+					idStableOnUpdate.AddStateValue(resourceName, tfjsonpath.New("id")),
+				},
 			},
 		},
 	})
