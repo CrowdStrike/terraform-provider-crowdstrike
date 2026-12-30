@@ -410,6 +410,7 @@ func (p *CrowdStrikeProvider) DataSources(ctx context.Context) []func() datasour
 		user.NewUserDataSource,
 		dataprotection.NewFileTypeDataSource,
 		dataprotection.NewDataProtectionPolicyDataSource,
+		dataprotection.NewDataProtectionSensitivityLabelDataSource,
 		networkcontainment.NewNetworkContainmentAllowlistRulesDataSource,
 	}
 }
