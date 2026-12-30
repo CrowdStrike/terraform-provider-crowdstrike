@@ -187,7 +187,7 @@ func (r *cloudSecurityIomCustomRuleResource) Schema(
 			},
 			"logic": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Rego logic for the rule. Either `logic` or `parent_rule_id` must be defined. When `parent_rule_id` is set, the rule inherits the Rego logic from the parent rule. Note: The API does not return Rego logic for rules created from a parent rule, so this field will not appear in state when using `parent_rule_id`.",
+				MarkdownDescription: "Rego logic for the rule. Either `logic` or `parent_rule_id` must be defined. When `parent_rule_id` is set, the rule inherits the Rego logic from the parent rule. Note: The API does not return Rego logic for rules created from a parent rule, so this field will not appear in state when using `parent_rule_id`. See the Rego Policy Contract section of this resource documentation for the required policy format.",
 				Validators: []validator.String{
 					validators.StringNotWhitespace(),
 				},

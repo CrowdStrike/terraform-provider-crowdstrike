@@ -19,6 +19,38 @@ The following API scopes are required:
 - Cloud Security Policies | Read & Write
 
 
+## Rego Policy Contract
+
+The `logic` attribute must contain a Rego policy that follows this contract:
+
+- The policy must use `package crowdstrike`.
+- The policy must define a `default result` rule. The `result` value must be one of `"pass"`, `"fail"` or `"skip"`.
+- The policy must use Rego v1 syntax, including the `if` and `contains` keywords where applicable. Partial-set rules are not supported, and `import rego.v1` is not needed.
+
+A minimal working policy looks like this:
+
+```rego
+package crowdstrike
+
+default result := "skip"
+
+result := "pass" if {
+    input.resource.type == "AWS::S3::Bucket"
+}
+
+result := "fail" if {
+    input.resource.type == "AWS::S3::Bucket"
+    not input.resource.properties.Encryption
+}
+```
+
+To keep the policy in its own file and let Terraform detect changes to it, point `logic` at the file:
+
+```terraform
+logic = file("${path.module}/policy.rego")
+```
+
+
 ## Example Usage
 
 ```terraform
@@ -167,7 +199,7 @@ resource "crowdstrike_cloud_security_iom_custom_rule" "custom_rule_from_file" {
 - `alert_info` (List of String) A list of the alert logic and detection criteria for rule violations. Do not include numbering within this list. The Falcon console will automatically add numbering. When `alert_info` is not defined and `parent_rule_id` is defined, this field will inherit the parent rule's `alert_info`.
 - `attack_types` (Set of String) Specific attack types associated with the rule. If `parent_rule_id` is defined, `attack_types` will be inherited from the parent rule and cannot be specified using this field.
 - `controls` (Attributes Set) Custom compliance controls to associate with this rule. Only custom controls (authority `Custom`) are supported. Utilize the `crowdstrike_cloud_compliance_framework_controls` data source to obtain control codes from a custom framework. Controls are not inherited from `parent_rule_id`. (see [below for nested schema](#nestedatt--controls))
-- `logic` (String) Rego logic for the rule. Either `logic` or `parent_rule_id` must be defined. When `parent_rule_id` is set, the rule inherits the Rego logic from the parent rule. Note: The API does not return Rego logic for rules created from a parent rule, so this field will not appear in state when using `parent_rule_id`.
+- `logic` (String) Rego logic for the rule. Either `logic` or `parent_rule_id` must be defined. When `parent_rule_id` is set, the rule inherits the Rego logic from the parent rule. Note: The API does not return Rego logic for rules created from a parent rule, so this field will not appear in state when using `parent_rule_id`. See the Rego Policy Contract section of this resource documentation for the required policy format.
 - `parent_rule_id` (String) Id of the parent rule to copy. The rule uses the parent rule's Rego logic and `attack_types`, and inherits `alert_info` and `remediation_info` when they are not defined. `severity` and `controls` are not inherited. The `crowdstrike_cloud_security_rules` data source can be used to query Falcon for parent rule information to use in this field. Required if `logic` is not specified.
 - `remediation_info` (List of String) Information about how to remediate issues detected by this rule. Do not include numbering within this list. The Falcon console will automatically add numbering. When `remediation_info` is not defined and `parent_rule_id` is defined, this field will inherit the parent rule's `remediation_info`.
 - `severity` (String) Severity of the rule. Valid values are `critical`, `high`, `medium`, `informational`. Defaults to `critical`, including for rules created from `parent_rule_id`.
