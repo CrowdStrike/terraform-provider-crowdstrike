@@ -1,0 +1,70 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+{{ if gt (len (split .Description " --- ")) 1 -}}
+subcategory: "{{ index (split .Description " --- ") 0 }}"
+{{- else -}}
+subcategory: ""
+{{- end }}
+description: |-
+{{ if gt (len (split .Description " --- ")) 1 -}}
+{{ index (split .Description " --- ") 1 | plainmarkdown | trimspace | prefixlines "  " }}
+{{- else -}}
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+{{- end }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ if gt (len (split .Description " --- ")) 1 -}}
+{{ index (split .Description " --- ") 1 | trimspace }}
+{{ else }}
+{{ .Description | trimspace }}
+{{- end }}
+
+## Rego Policy Contract
+
+The `logic` attribute must contain a Rego policy that follows this contract:
+
+- The policy must use `package crowdstrike`.
+- The policy must define a `default result` rule. The `result` value must be one of `"pass"`, `"fail"` or `"skip"`.
+- The policy must use Rego v1 syntax, including the `if` and `contains` keywords where applicable. Partial-set rules are not supported, and `import rego.v1` is not needed.
+
+A minimal working policy looks like this:
+
+```rego
+package crowdstrike
+
+default result := "skip"
+
+result := "pass" if {
+    input.resource.type == "AWS::S3::Bucket"
+}
+
+result := "fail" if {
+    input.resource.type == "AWS::S3::Bucket"
+    not input.resource.properties.Encryption
+}
+```
+
+To keep the policy in its own file and let Terraform detect changes to it, point `logic` at the file:
+
+```terraform
+logic = file("${path.module}/policy.rego")
+```
+
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile (printf "%s%s%s" "examples/resources/" .Name "/resource.tf") }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+{{- if .HasImport }}
+
+## Import
+
+Import is supported using the following syntax:
+
+{{ codefile "shell" (printf "%s%s%s" "examples/resources/" .Name "/import.sh") }}
+{{- end }}
