@@ -106,7 +106,7 @@ Required:
 
 Optional:
 
-- `rules` (Set of String) Set of rule IDs assigned to this control.
+- `rules` (Set of String) Set of rule IDs assigned to this control. Defaults to an empty set.
 
 Read-Only:
 
