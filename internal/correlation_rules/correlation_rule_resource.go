@@ -22,7 +22,6 @@ import (
 	"github.com/go-openapi/strfmt"
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -394,11 +393,8 @@ func (r *correlationRuleResource) Schema(
 				},
 			},
 			"notifications": schema.SetNestedAttribute{
-				Required:            true,
-				MarkdownDescription: "Notifications sent when the rule requires attention. Each entry describes a delivery channel and is routed to the rule's regular (errors/warnings) array, the guardrail (auto-deactivation) array, or both via `is_guardrail`. At least one entry MUST set `is_guardrail = true`. Regular entries always send on failure and never on success — these options are not configurable.",
-				Validators: []validator.Set{
-					setvalidator.SizeAtLeast(1),
-				},
+				Optional:            true,
+				MarkdownDescription: "Notifications sent when the rule requires attention. Omit this attribute or set it to an empty set to configure no notifications. Each entry is routed to the regular (errors/warnings) list or the guardrail (auto-deactivation) list via `is_guardrail`. Regular entries send on failure and never on success.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"type": schema.StringAttribute{
@@ -412,7 +408,7 @@ func (r *correlationRuleResource) Schema(
 							Optional:            true,
 							Computed:            true,
 							Default:             booldefault.StaticBool(false),
-							MarkdownDescription: "If true, the entry is sent to the rule's guardrail notification list, which fires when the platform auto-deactivates the rule for exceeding outcome thresholds (50 outcomes when the rule runs more than once per 24 hours; 100 outcomes otherwise). At least one notification on every rule must set this to `true`. Defaults to `false`.",
+							MarkdownDescription: "If true, the entry is sent to the rule's guardrail notification list, which fires when the platform auto-deactivates the rule for exceeding outcome thresholds (50 outcomes when the rule runs more than once per 24 hours; 100 outcomes otherwise). Configure a guardrail notification to receive an alert if Falcon auto-deactivates the rule. Defaults to `false`.",
 						},
 						"recipients": schema.ListAttribute{
 							Optional:            true,
@@ -898,7 +894,7 @@ func (r *correlationRuleResource) validateNotifications(
 	notifs types.Set,
 	diags *diag.Diagnostics,
 ) {
-	if notifs.IsNull() || notifs.IsUnknown() {
+	if notifs.IsUnknown() {
 		return
 	}
 
@@ -978,10 +974,10 @@ func (r *correlationRuleResource) validateNotifications(
 	}
 
 	if !hasGuardrail && allKnownGuardrail {
-		diags.AddAttributeError(
+		diags.AddAttributeWarning(
 			root,
 			"Missing guardrail notification",
-			"At least one notification entry must set is_guardrail = true so the platform can alert when the rule is auto-deactivated for exceeding outcome thresholds.",
+			"Set is_guardrail = true on a notification to receive an alert if Falcon auto-deactivates the rule for exceeding outcome thresholds.",
 		)
 	}
 }
@@ -1349,8 +1345,11 @@ func (r *correlationRuleResource) buildCreateNotifications(
 	notificationSet types.Set,
 	customerID string,
 ) (regular, guardrail []*models.CorrelationrulesapiCreateRuleNotifications, diags diag.Diagnostics) {
-	if notificationSet.IsNull() || notificationSet.IsUnknown() || len(notificationSet.Elements()) == 0 {
-		return nil, nil, diags
+	regular = []*models.CorrelationrulesapiCreateRuleNotifications{}
+	guardrail = []*models.CorrelationrulesapiCreateRuleNotifications{}
+
+	if notificationSet.IsNull() || notificationSet.IsUnknown() {
+		return regular, guardrail, diags
 	}
 
 	var notifModels []NotificationModel

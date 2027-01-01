@@ -460,14 +460,6 @@ func TestAccCorrelationRuleResource_ValidatorErrors(t *testing.T) {
     },
   ]
 `
-	missingGuardrail := `
-  notifications = [
-    {
-      type       = "email"
-      recipients = ["acc-tests@crowdstrike.com"]
-    },
-  ]
-`
 	validEmail := `
   notifications = [
     {
@@ -492,11 +484,6 @@ func TestAccCorrelationRuleResource_ValidatorErrors(t *testing.T) {
 			name:        "slack missing plugin_id and config_id",
 			config:      testAccCorrelationRuleConfig_validatorCase(rName, cid, slackMissingIntegration),
 			expectError: regexp.MustCompile(`at least one of plugin_id or config_id is required when type is "slack"`),
-		},
-		{
-			name:        "missing guardrail notification",
-			config:      testAccCorrelationRuleConfig_validatorCase(rName, cid, missingGuardrail),
-			expectError: regexp.MustCompile(`Missing guardrail notification`),
 		},
 		{
 			name:        "cid malformed",
