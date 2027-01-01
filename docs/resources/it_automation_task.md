@@ -198,7 +198,7 @@ output "osquery_task" {
 ### Optional
 
 - `access_type` (String) Access control configuration for the task (Public, Shared). Cannot be configured when the task belongs to a task group; inherited from the group instead.
-- `additional_file_ids` (Set of String) Additional RTR Response file IDs (65 characters) to be available for the task.
+- `additional_file_ids` (Set of String) Additional RTR Response file IDs (32 or 65 characters) to be available for the task.
 - `assigned_user_ids` (Set of String) Assigned user IDs of the task, when access_type is Shared. Required when access_type is 'Shared' and the task is not part of a task group.
 - `description` (String) Description of the task.
 - `linux_script_content` (String) Linux script content.
